@@ -62,6 +62,23 @@ Watching the unluckiest 5% took 2.
 
 **Behind the scenes.** Some alarms looked impossibly quick: 0.4 seconds. They were still ringing from the disaster before.
 
-**Numbers for the screen.** 16 alarms · 9 disasters · 22 s down to 2 · 0 false alarms in 11 healthy minutes.
+**Numbers for the screen.** 16 alarms · 9 disasters · 22 s down to 2 · 0 false alarms in 11 healthy minutes (the first came a day of work later, in chapter 5).
 
 **Visuals.** `cp4-detector.mp4` · `cp4-alerts.png`
+
+## Chapter 5: The detective
+
+**The hook.** The detective is 100% sure. The detective is wrong.
+
+**What happened.** An AI is told only what customers notice. It may look at six things, touch nothing, and must point at the evidence
+for every claim. A crash caused by a new version: solved in under 10 seconds, down to the exact line.
+
+**The surprise.** A decoy was planted: a harmless change to one log message. When payments went dark, the detective blamed the decoy
+in 2 of 5 investigations, 100% sure both times, citing evidence that was real. Real evidence, wrong conclusion.
+
+**Behind the scenes.** Two failures were ours. The answer form had no box for "nothing is wrong", so a correct answer looked wrong. And
+the smoke alarm rang for the wrong room, seconds before the real fire: two of three detectives called it a false alarm and went home.
+
+**Numbers for the screen.** 6 tools · 7 of 9 right · 2 fooled, 100% sure · 1 false alarm · 0 euros.
+
+**Visuals.** `cp5-agent.mp4` · `cp5-agent.png`

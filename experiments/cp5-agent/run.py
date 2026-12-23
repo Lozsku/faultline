@@ -64,7 +64,8 @@ def score():
         case = next(c for c in CASES if case.startswith(c))
         top = (r['diagnosis'] or {'causes': [{'where': 'none', 'kind': 'none', 'confidence': 0, 'evidence': []}]})['causes'][0]
         right = (top['where'], top['kind']) == TRUTH[case] if case in TRUTH else top['kind'] == 'nothing is wrong' or top['where'] == 'unknown' or top['confidence'] < 50
-        print(f"{folder.name:32}{'RIGHT' if right else 'WRONG'}  {top['where']}: {top['kind']} ({top['confidence']}%), {len(top['evidence'])} citations, "
+        misled = case == 'payment-outage' and not any('failing' in k for k in r['symptoms'])  # a false alarm just before the fault
+        print(f"{folder.name:32}{'RIGHT' if right else 'WRONG'}{' (wrong alarm)' if misled else ''}  {top['where']}: {top['kind']} ({top['confidence']}%), {len(top['evidence'])} citations, "
               f"{r['turns']} turns, {r['tokens']} tokens, {r['seconds']} s")
 
 

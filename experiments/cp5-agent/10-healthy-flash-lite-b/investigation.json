@@ -1,0 +1,197 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798031239.190738,
+ "symptoms": {
+  "a colleague": "asks what is wrong with the shop, no alarm has gone off"
+ },
+ "diagnosis": {
+  "fix": "No action needed; the shop is operating normally and no failure or incident occurred.",
+  "causes": [
+   {
+    "evidence": [
+     "E3.1"
+    ],
+    "kind": "nothing is wrong",
+    "confidence": 100,
+    "where": "nowhere",
+    "explanation": "A code deployment recently occurred on the payments service, but the change only refactored a log message format from bank answered to bank said. The shop and all services are running normally with 0% failing requests and healthy page numbers."
+   }
+  ]
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.8 requests/s, 0% failing, typical 66 ms, slowest 5% over 204 ms | during: 0.7 requests/s, 0% failing, typical 64 ms, slowest 5% over 95 ms",
+  "E1.3": "orders /products | before: 3.1 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.7 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 57 ms, slowest 5% over 181 ms | during: 0.7 requests/s, 0% failing, typical 55 ms, slowest 5% over 92 ms",
+  "E2.1": "payments 1.0.0 INFO | before: 37 times, during: 19 times | for example: order 1008619: bank said paid",
+  "E2.2": "orders 1.0.0 INFO | before: 37 times, during: 19 times | for example: order 1008619 paid, 16426 cents",
+  "E2.3": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1008567: bank said declined",
+  "E2.4": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1008567 declined, 12412 cents",
+  "E3.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.1": "orders: running, Up 5 minutes (healthy)",
+  "E4.2": "payments: running, Up About a minute (healthy)",
+  "E4.3": "db: running, Up 6 minutes (healthy)",
+  "E5.1": "table order_lines, about 1021070 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1008630 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1007125 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0"
+ },
+ "turns": 3,
+ "tokens": 4468,
+ "seconds": 23.9,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: a colleague: asks what is wrong with the shop, no alarm has gone off"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_129163979593616997"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3vGARmko5vcBBTzm+OBcThP8H96cnHvAhqXSgS9AEgX7x70pEhBKmD5jQhMzWp3wLn3kLL0Q+vDWGw4DgkFLoS3kkFaFVsZjiQDI3ibW3jq9P/WPtaia2QTVPXnb9hwHC+qDSC3Ca63gCCgwGo6W9aA/ew0KrZ5Bj5yIcgV67jyjozW4E3MEzhb1oeORnI8xv2n6jbJSjLYhs8ETm8="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {},
+      "id": "call_129163979593613734"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_129163979593614567"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_129163979593616997",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.8 requests/s, 0% failing, typical 66 ms, slowest 5% over 204 ms | during: 0.7 requests/s, 0% failing, typical 64 ms, slowest 5% over 95 ms\nE1.3  orders /products | before: 3.1 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.7 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.8 requests/s, 0% failing, typical 57 ms, slowest 5% over 181 ms | during: 0.7 requests/s, 0% failing, typical 55 ms, slowest 5% over 92 ms"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_129163979593613734",
+      "response": {
+       "result": "E2.1  payments 1.0.0 INFO | before: 37 times, during: 19 times | for example: order 1008619: bank said paid\nE2.2  orders 1.0.0 INFO | before: 37 times, during: 19 times | for example: order 1008619 paid, 16426 cents\nE2.3  payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1008567: bank said declined\nE2.4  orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1008567 declined, 12412 cents"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_129163979593614567",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_7063066183553247915"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3sktaOGyoFZEqYJE4E0XGs5W2xguL3BcTxPNZkP75RHiVjTy6oWbo/STdfJHyYynSveis3rcJ+URv++H0OyaERsxDp/hcoGKZRBAl+z6adt3XdNCYc35UxtYKKGKT7usOHAKRsCMgcjtxCrVXUryTu+TRue/d0GeDgD91WzV/R+9+EBNEG8jQNj1uQHz9SgI64w3Ou7o5pdrukaFho="
+    },
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_7063066183553247880"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_7063066183553247915",
+      "response": {
+       "result": "E4.1  orders: running, Up 5 minutes (healthy)\nE4.2  payments: running, Up About a minute (healthy)\nE4.3  db: running, Up 6 minutes (healthy)"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_7063066183553247880",
+      "response": {
+       "result": "E5.1  table order_lines, about 1021070 rows, indexes: btree (order_id)\nE5.2  table orders, about 1008630 rows, indexes: btree (id); btree (customer_id, created_at DESC)\nE5.3  table payments, about 1007125 rows, indexes: btree (order_id)\nE5.4  table products, about 50 rows, indexes: btree (id)\nE5.5  connections: 1 active\nE5.6  connections: 20 idle\nE5.7  waiting for a lock: 0"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "fix": "No action needed; the shop is operating normally and no failure or incident occurred.",
+       "causes": [
+        {
+         "evidence": [
+          "E3.1"
+         ],
+         "kind": "nothing is wrong",
+         "confidence": 100,
+         "where": "nowhere",
+         "explanation": "A code deployment recently occurred on the payments service, but the change only refactored a log message format from bank answered to bank said. The shop and all services are running normally with 0% failing requests and healthy page numbers."
+        }
+       ]
+      },
+      "id": "call_11621858539011381615"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3uH2JAZ3b9gPN9SbeOHVaUAZDzsbhLVKqdxDzYBf+b/EFQJBru8PM59BlwyfqMZQhQZo8PTYNPm59TSwlozR7kLUIBlMj/KaLwStSdrsnTXDeut2owuUGh2CipmnNU1RvwplpBnFcwPC+kpGHdFRtl+aE+0ULNNq8dTJdAFMS1nH8OqJ/lwmX0kp0e1NE0qeVUJJkfpntlHdH6hP8k="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_11621858539011381615",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -3,15 +3,16 @@
 Breaks a small shop on purpose, then finds out why it broke.
 Same rule as local-llm and llm-serve: **change one thing, measure it, write down what I learn.**
 
-![The detector opening incidents by itself](docs/media/cp4-detector.gif)
+![Two real investigations, one right and one fooled](docs/media/cp5-agent.gif)
 
 | # | Checkpoint | Result |
 |---|---|---|
 | 1 | Demo shop with simulated customers | Normal is 2 ms to look, 57 ms to buy, 0 errors in 18,000 requests; no slower at 400 requests/s |
 | 2 | Logs, metrics and traces | One purchase is 10 steps across 2 services; watching costs 25-29% more processor time and no measurable delay |
 | 3 | Three switchable faults | Each leaves its own fingerprint; a failing shop looks 10 times faster, so speed alone misleads |
-| 4 | Automatic incidents | Every fault noticed within 8 s; no false alarms in 11 healthy minutes |
-| 5-8 | AI investigator, dashboard, evaluation, write-up | [planned](docs/plan.md) |
+| 4 | Automatic incidents | Every fault noticed within 8 s; no false alarms in 11 healthy minutes, then 1 during checkpoint 5 |
+| 5 | AI investigator | Right cause in 7 of 9 investigations, usually within 10 s, on a free model; a harmless deployment fooled it twice |
+| 6-8 | Dashboard, evaluation, write-up | [planned](docs/plan.md) |
 
 ## Run it
 
@@ -23,9 +24,12 @@ uv run -m checks.check_shop      # in a second terminal: is it correct?
 uv run -m checks.check_watch     # can one purchase be followed? Grafana is at http://127.0.0.1:3000
 uv run faults.py on bad-deploy   # break it: slow-database, bad-deploy or payment-outage
 docker compose logs -f detector  # watch it being noticed
+uv run investigate.py            # ask the AI why; needs a free GEMINI_API_KEY=... in .env
 uv run faults.py off             # heal it
 docker compose down -v           # stop it and forget the data
 ```
+
+No key? Read a saved investigation: `uv run investigate.py replay experiments/cp5-agent/3-bad-deploy-flash-lite`
 
 ## Find your way around
 
@@ -37,6 +41,8 @@ docker compose down -v           # stop it and forget the data
 | [`shop/schema.sql`](shop/schema.sql) | The tables, and 1,000,000 past orders |
 | [`faults.py`](faults.py) | Breaks the shop in three ways, and heals it |
 | [`detect.py`](detect.py) | Opens an incident when customers are hurt |
+| [`investigate.py`](investigate.py) | The AI investigator: its instructions, its limits, its answer |
+| [`tools.py`](tools.py) | The six read-only things it can look at |
 | [`bench/traffic.py`](bench/traffic.py) | Pretend customers: live, or the same 2,000 requests replayed |
 | [`bench/evidence.py`](bench/evidence.py) | What an investigator can read in the logs |
 | [`bench/summary.py`](bench/summary.py) | Turns raw results into the numbers in the journal |

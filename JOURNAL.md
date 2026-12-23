@@ -331,3 +331,40 @@ Nothing was changed to help it with the outage.
 **Predictions for the second run** (Flash-Lite, 3 investigators on each of 2 outages and 1 healthy shop):
 - Healthy: 3 of 3 say nothing is wrong.
 - Outage: 4 of 6 right; the harmless deployment fools it now and then.
+
+### Results
+
+![Every investigation](docs/media/cp5-agent.png)
+
+Counted only when the alarm named the right page: **Flash-Lite found the cause in 7 of 9 fault investigations**, and said "nothing is
+wrong" 3 out of 3 times once the form allowed it. The 9 cover 7 separate incidents: three of the outage tries share one.
+
+| Prediction | Result | Right? |
+|---|---|---|
+| Flash-Lite 5 of 6 in the first run, about 4 turns and 15 s | 5 of 6, 2 to 6 turns, 5 to 25 s | Yes |
+| Gemma 6 of 6, about 90 s | 2 of 3, 88 to 211 s; the other 3 never ran, the model was too busy | No |
+| The slow database is the hardest | Flash-Lite 2 of 2. The payment outage was the hardest | No |
+| At least one model invents a problem in a healthy shop | Flash-Lite had to pick one, the form left no choice | Unclear |
+| Second run, healthy: 3 of 3 | 3 of 3 | Yes |
+| Second run, outage: 4 of 6 | 3 of 6, but 3 of those started from a wrong alarm | No |
+
+**What I learned**
+- **Real evidence does not make a conclusion true.** Both times it was fooled, every line it cited was real. It saw "deployed 5 minutes
+  ago" and "exited 29 seconds ago" and joined them, though payments had worked fine in between.
+- **Its confidence means nothing yet.** It was 100% sure when right and when wrong.
+- **It believes the question.** In incident 9 it was asked about the wrong page. Two of three investigators cleared that page and
+  stopped, with "35% failing" for purchases in the same answer.
+- **Gemma** missed the slow database because it never looked at the database. On the outage it named the right cause, but still
+  suggested rolling back the harmless deployment. It is too slow and too often unavailable to be the main model.
+
+**Mistakes of mine**
+- The form had no "nothing is wrong".
+- **The detector gave its first false alarm** (incident 9), about 8 s before the outage began, in roughly 12 healthy minutes of waiting
+  between faults. With so few customers, a couple of slow requests are enough to move the slowest 5%. Checkpoint 4's "no false alarms"
+  was true for the minutes measured, but there were too few of them.
+
+**Limits:** few tries, three simple faults, and the outage was tried more often because it went wrong. Checkpoint 7 is the real test.
+
+**Decision:** keep Flash-Lite. The prompt was not tuned to the outage, so the weakness stays visible.
+
+**Next:** fix the false alarm, then the dashboard.
