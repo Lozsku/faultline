@@ -87,3 +87,52 @@ line carries the id of its trace. `WATCH_URL=` switches it all off.
 - **Processor time:** about 60% more in the orders service.
 - **400/s:** that extra work brings one Python process close to its limit, so browsing rises from 1.8 to about 5 ms.
 - **Errors:** none.
+
+**At a glance:** one purchase, every step, both services.
+
+![One purchase followed through both services](docs/media/cp2-purchase.gif)
+
+*(A real purchase, replayed 100 times slower. Sharper version: [`cp2-purchase.mp4`](docs/media/cp2-purchase.mp4).)*
+
+The same purchase in Grafana:
+
+![The trace in Grafana](docs/media/cp2-grafana.png)
+
+**Results** (average of 3 repeats; range in brackets; raw data in `experiments/cp2-cost/`, code `4c83f5b`):
+
+| | Not watched | Watched | Difference |
+|---|---|---|---|
+| Browse, 100/s | 2.7 ms (2.4-2.9) | 2.7 ms (2.7-2.8) | inside the noise |
+| Buy, 100/s | 58.9 ms (58.8-59.0) | 60.1 ms (59.4-61.4) | inside the noise |
+| Browse, 400/s | 2.0 ms (1.9-2.0) | 2.0 ms (1.9-2.1) | inside the noise |
+| Buy, 400/s | 57.1 ms (56.5-57.4) | 56.6 ms (55.7-58.0) | inside the noise |
+| Processor time per request, 100/s | 1.49 ms (1.34-1.57) | 1.92 ms (1.87-2.01) | **+29%** |
+| Processor time per request, 400/s | 0.85 ms (0.83-0.88) | 1.07 ms (1.02-1.17) | **+25%** |
+
+![What watching costs](docs/media/cp2-cost.png)
+
+**Predictions:**
+
+| Prediction | Result | Right? |
+|---|---|---|
+| Browse +0.8 ms and buy +3 ms at 100/s | Too small to measure | No: too pessimistic |
+| 60% more processor time in the orders service | About 25% more | No: less than half of that |
+| Browse rises to 5 ms at 400/s | 2.0 ms, unchanged | No: still not near the limit |
+| No errors | None in 24,000 requests | Yes |
+
+**What I learned:**
+- **Customers don't notice being watched.** The records are sent from a background thread, in batches, after the customer has gone.
+- **It isn't free:** about a quarter more processor time. That would matter on a shop running flat out.
+- **Cheap because it drops data? No.** A new check (`checks/check_lost.py`) sends 2,000 requests at 400/s, then looks up every
+  purchase: 312 of 312 have both log lines and their whole trace, and the request counts match exactly.
+- **The slowest requests are noisy on this laptop.** Browsing's slowest 1% ranged from 8 to 81 ms with watching *off*. An alert on the
+  slowest 1% would be shaky here, so checkpoint 4 should prefer medians, the slowest 5% and error rates.
+- **Bank time shows up as a gap:** inside "charge the card" nothing happens for about 38 ms. The trace shows where time goes, but
+  not why. The agent will have to reason about gaps.
+
+**Limits of this test:** the watch container ran in both cases, so its own appetite (about 690.1MiB of memory, plus some processor
+time) is not in the difference. The buying numbers at 100/s lean 1 ms towards "watched is slower", which three repeats can't settle.
+
+**Mistake on the way:** a line in the lost-data check was not valid Python. It failed at once, before sending anything.
+
+**Checkpoint 2 done.** Next: checkpoint 3, three faults that can be switched on.

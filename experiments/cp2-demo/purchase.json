@@ -1,0 +1,77 @@
+{
+ "trace_id": "b771504e0818b00ed7249ceb276e66f8",
+ "steps": [
+  [
+   "orders",
+   "POST /orders",
+   0.0,
+   43.645925
+  ],
+  [
+   "orders",
+   "SELECT",
+   0.219169,
+   0.608048
+  ],
+  [
+   "orders",
+   "INSERT",
+   0.658798,
+   0.903218
+  ],
+  [
+   "orders",
+   "INSERT",
+   0.944301,
+   1.141429
+  ],
+  [
+   "orders",
+   "INSERT",
+   1.166637,
+   1.31168
+  ],
+  [
+   "orders",
+   "POST",
+   1.785269,
+   42.406454
+  ],
+  [
+   "payments",
+   "POST /payments",
+   2.286232,
+   42.205785
+  ],
+  [
+   "payments",
+   "INSERT",
+   40.712144,
+   41.380818
+  ],
+  [
+   "payments",
+   "SELECT",
+   41.42961,
+   41.645362
+  ],
+  [
+   "orders",
+   "UPDATE",
+   42.755208,
+   43.168545
+  ]
+ ],
+ "logs": [
+  [
+   "payments",
+   41.958599,
+   "order 207110: bank said paid"
+  ],
+  [
+   "orders",
+   43.412423,
+   "order 207110 paid, 2048 cents"
+  ]
+ ]
+}
