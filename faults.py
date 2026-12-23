@@ -4,7 +4,7 @@ Break the shop on purpose. Nothing in the shop's logs, metrics or traces says wh
     uv run faults.py on slow-database     # the index behind "my orders" is gone
     uv run faults.py on bad-deploy        # orders 1.1.0 ships a bulk discount that crashes on 3 of anything
     uv run faults.py on payment-outage    # the payments service is down
-    uv run faults.py on slow-release      # orders 1.1.0 sorts "my orders" in a way no index helps with
+    uv run faults.py on slow-release      # orders 1.1.0 looks up "my orders" in a way the index can't help with
     uv run faults.py on blocked-table     # somebody locks the payments table and goes for lunch
     uv run faults.py on slow-bank         # the bank takes 10 times as long
     uv run faults.py on restarting        # the payments service stops and starts, over and over
@@ -36,7 +36,7 @@ RELEASE = [
 ]
 SLOW_RELEASE = [
     ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
-    ("ORDER BY created_at DESC LIMIT 20", "ORDER BY total_cents DESC, created_at DESC LIMIT 20"),
+    ('WHERE customer_id = %s ORDER BY', 'WHERE customer_id::text = %s::text ORDER BY'),  # as text, so the index is no use
 ]
 
 

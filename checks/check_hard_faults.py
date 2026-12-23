@@ -11,7 +11,7 @@ from detect import WINDOW, snapshot, symptoms
 from tools import SPECS, Tools
 
 CLUES = {  # (what customers notice, text that must be in one line of evidence)
-    'slow-release': ('/customers/{customer_id}/orders slow', ['ORDER BY total_cents DESC, created_at DESC LIMIT 20 | before: never happened']),
+    'slow-release': ('/customers/{customer_id}/orders slow', ['customer_id::text = %s::text ORDER BY created_at DESC LIMIT 20 | before: never happened']),
     'blocked-table': ('/orders failing', ['PoolTimeout']),
     'slow-bank': ('/orders slow', ['payments: POST /payments | before']),
     'restarting': ('/orders failing', ['Finished server process']),

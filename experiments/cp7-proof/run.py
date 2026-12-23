@@ -81,8 +81,10 @@ def run():
                 continue
             time.sleep(HEALTHY)
             now = time.time()
-            if still := symptoms(snapshot(now), snapshot(now - WINDOW)):
-                raise SystemExit(f'the shop is not healthy before {case}: {still}')
+            while still := symptoms(snapshot(now), snapshot(now - WINDOW)):   # one slow moment: wait until it is healthy for a full minute
+                print(f'  waiting: {still}', flush=True)
+                time.sleep(HEALTHY)
+                now = time.time()
             if case == 'healthy':
                 found = {'at': now, 'symptoms': {'a colleague': 'asks what is wrong with the shop, no alarm has gone off'}}
             else:

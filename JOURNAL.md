@@ -453,6 +453,8 @@ would be. What counts as right is fixed in `run.py` before running. The AI's ins
 - With a table locked, the database tool hung and lost everything, just when it mattered. Now each part fails on its own, for both rivals.
 - Prices can't be negative, the database refuses. So the import multiplies by 100,000 instead.
 - The first "restarting" was over in under a second and hurt only 3 customers a minute. Now payments is 4 s down, 5 s up.
+- The first "slow-release" sorted the orders differently. Once the database had everything in memory it was too quick to be noticed. Now it
+  compares the customer number as text, so the index is of no use.
 
 **The run:** three rounds in random order, 30 incidents. Each is investigated by the rules once and by two independent AI investigators at the
 same moment: 30 answers from the rules, 60 from the AI.
