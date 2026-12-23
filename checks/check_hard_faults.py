@@ -16,6 +16,11 @@ CLUES = {  # (what customers notice, text that must be in one line of evidence)
     'slow-bank': ('/orders slow', ['payments: POST /payments | before']),
     'restarting': ('/orders failing', ['Finished server process']),
     'bad-prices': ('/orders failing', ['integer out of range']),
+    'wrong-address': ('/orders failing', ['Name or service not known', 'payments: running']),
+    'read-only-db': ('/orders failing', ['read-only transaction']),
+    'slow-payments': ('/orders slow', ['+    await asyncio.sleep(0.5)', 'payments: POST /payments | before']),
+    'database-down': ('/products failing', ['db: exited']),
+    'wrong-suspect': ('/orders failing', ['integer out of range', 'order %s is %s']),
     'two-at-once': ('/orders failing', ['payments: exited', 'indexes: btree (id)']),
 }
 

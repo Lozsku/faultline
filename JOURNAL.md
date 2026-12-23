@@ -507,3 +507,24 @@ too much. One blamed payments for the blocked table but explained the lock corre
 - Nobody but me has checked the judgement. The answers are all in `experiments/cp7-proof`.
 
 **Next:** prove "rules first" on fresh incidents, then the write-up.
+
+## Checkpoint 7b: Rules first, the AI when they are unsure (2026-12-23)
+
+**Question:** does the idea from checkpoint 7 hold on incidents it was not made from?
+
+**What was built:** `detective.py`: the rules look first. Only when they are less than 50% sure is the AI asked. The rules, the 50% and the AI's
+instructions are unchanged since checkpoint 7.
+
+**Five new kinds of fault**, seen by neither the rules nor the AI: orders has a typing error in the address of payments (wrong-address), the
+database is switched to read-only (read-only-db), a new payments version waits on every purchase (slow-payments), the database is stopped
+(database-down), and **a trap built to break the idea** (wrong-suspect): the bad prices again, right after a harmless release of orders. The rules
+trust a crash right after a release, so they should be sure and wrong.
+
+**The run:** new faults three times each, the nine old ones and a healthy shop once each: 25 incidents in random order. Rules and AI both answer
+every one, so all three ways are compared on the same incidents. What an explanation must say to count was written down first (`NEW` in `run.py`).
+
+**Predictions, after judging by hand** (I have not seen anybody's answer to a new fault):
+- **Rules:** 15 of 25. All of slow-payments and database-down, none of the other new ones, and 7 or 8 of the 10 old ones.
+- **AI:** 17 of 25. It misses wrong-suspect every time and wrong-address at least once.
+- **Together:** 19 of 25, better than either alone, but not the 90% that checkpoint 7 promised.
+- **The rules are wrong while sure in all 3 wrong-suspects.** "Never wrong when sure" does not survive.

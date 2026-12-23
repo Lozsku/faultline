@@ -10,6 +10,11 @@ Break the shop on purpose. Nothing in the shop's logs, metrics or traces says wh
     uv run faults.py on restarting        # the payments service stops and starts, over and over
     uv run faults.py on bad-prices        # a price import in the wrong unit: everything costs 100,000 times too much
     uv run faults.py on two-at-once       # slow-database and payment-outage together
+    uv run faults.py on wrong-address     # orders was restarted with a typing error in the address of payments
+    uv run faults.py on read-only-db      # the database was switched to read-only: looking works, buying doesn't
+    uv run faults.py on slow-payments     # payments 1.1.0 waits for a fraud check on every purchase
+    uv run faults.py on database-down     # the database is stopped
+    uv run faults.py on wrong-suspect     # bad-prices, right after a harmless release of orders
     uv run faults.py off                  # heal everything
 """
 import difflib
@@ -27,7 +32,7 @@ DEPLOYS = FOLDER / 'deploys.json'
 RESTARTER = FOLDER / '.restarter'  # the process that keeps restarting payments
 INDEX = 'orders_by_customer ON orders (customer_id, created_at DESC)'
 
-# the releases, as (old code, new code) in shop/orders.py
+# the releases, as (old code, new code)
 RELEASE = [
     ("VERSION = '1.0.0'\n",
      "VERSION = '1.1.0'\nBULK_DISCOUNT = {1: 0, 2: 5}  # percent off when buying several of the same thing\n"),
@@ -37,6 +42,14 @@ RELEASE = [
 SLOW_RELEASE = [
     ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
     ('WHERE customer_id = %s ORDER BY', 'WHERE customer_id::text = %s::text ORDER BY'),  # as text, so the index is no use
+]
+HARMLESS_RELEASE = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ("log.info('order %s %s, %s cents'", "log.info('order %s is %s, %s cents'"),
+]
+SLOW_PAYMENTS = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ("    status = await bank(charge.card)\n", "    await asyncio.sleep(0.5)  # give the fraud check time to finish\n    status = await bank(charge.card)\n"),
 ]
 
 
@@ -53,8 +66,8 @@ def deployed(*changes):
     DEPLOYS.write_text(json.dumps([{'at': time.time() - 240, **HARMLESS}, *changes], indent=1))
 
 
-def compose(*args):
-    return subprocess.run(['docker', 'compose', *args], check=True, capture_output=True, text=True, cwd=FOLDER).stdout.strip()
+def compose(*args, **settings):
+    return subprocess.run(['docker', 'compose', *args], env=os.environ | settings, check=True, capture_output=True, text=True, cwd=FOLDER).stdout.strip()
 
 
 def sql(query):
@@ -65,18 +78,18 @@ def slow_database():
     sql('DROP INDEX IF EXISTS orders_by_customer')
 
 
-def release(changes):
-    good = code = (FOLDER / 'shop/orders.py').read_text()
+def release(changes, service='orders'):
+    good = code = (FOLDER / f'shop/{service}.py').read_text()
     for old, new in changes:
-        assert code.count(old) == 1, f'shop/orders.py changed, update the releases: {old}'
+        assert code.count(old) == 1, f'shop/{service}.py changed, update the releases: {old}'
         code = code.replace(old, new)
     with tempfile.TemporaryDirectory() as folder:
-        (Path(folder) / 'orders.py').write_text(code)
-        compose('cp', f'{folder}/orders.py', 'orders:/app/shop/orders.py')
-    diff = '\n'.join(difflib.unified_diff(good.splitlines(), code.splitlines(), 'shop/orders.py', 'shop/orders.py', n=1, lineterm=''))
-    deployed({'at': time.time(), 'service': 'orders', 'version': '1.1.0', 'diff': diff})
-    compose('restart', 'orders')
-    compose('up', '-d', '--wait', '--no-recreate', 'orders')
+        (Path(folder) / 'new.py').write_text(code)
+        compose('cp', f'{folder}/new.py', f'{service}:/app/shop/{service}.py')
+    diff = '\n'.join(difflib.unified_diff(good.splitlines(), code.splitlines(), f'shop/{service}.py', f'shop/{service}.py', n=1, lineterm=''))
+    deployed({'at': time.time(), 'service': service, 'version': '1.1.0', 'diff': diff})
+    compose('restart', service)
+    compose('up', '-d', '--wait', '--no-deps', '--no-recreate', service)
 
 
 def bad_deploy():
@@ -121,6 +134,28 @@ def two_at_once():
     payment_outage()
 
 
+def wrong_address():
+    compose('up', '-d', '--wait', '--no-deps', 'orders', PAYMENTS_URL='http://payment:8000')
+
+
+def read_only_db():
+    sql('ALTER SYSTEM SET default_transaction_read_only = on')
+    sql('SELECT pg_reload_conf()')
+
+
+def slow_payments():
+    release(SLOW_PAYMENTS, 'payments')
+
+
+def database_down():
+    compose('stop', 'db')
+
+
+def wrong_suspect():
+    release(HARMLESS_RELEASE)
+    bad_prices()
+
+
 def off():
     deployed()
     if RESTARTER.exists():
@@ -129,17 +164,26 @@ def off():
         except ProcessLookupError:
             pass
         RESTARTER.unlink()
+    compose('up', '-d', '--wait', 'db')
+    if sql('SHOW default_transaction_read_only') == 'on':
+        sql('ALTER SYSTEM RESET default_transaction_read_only')
+        sql('SELECT pg_reload_conf()')
+        time.sleep(1)
     sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND pid <> pg_backend_pid()")
     sql('UPDATE products SET price_cents = price_cents / 100000 WHERE price_cents > 100000')
     sql(f'CREATE INDEX IF NOT EXISTS {INDEX}')
     compose('up', '-d', '--wait', 'payments')
     compose('exec', '-T', 'payments', 'rm', '-f', '/tmp/bank')
-    if "VERSION = '1.0.0'" not in compose('exec', '-T', 'orders', 'cat', '/app/shop/orders.py'):
-        compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'orders')  # back to the code in the image
+    for service in ('payments', 'orders'):
+        if "VERSION = '1.0.0'" not in compose('exec', '-T', service, 'cat', f'/app/shop/{service}.py'):
+            compose('up', '-d', '--wait', '--no-deps', '--force-recreate', service)  # back to the code in the image
+    compose('up', '-d', '--wait', '--no-deps', 'orders')  # back to its normal settings, if they were changed
 
 
 FAULTS = {'slow-database': slow_database, 'bad-deploy': bad_deploy, 'payment-outage': payment_outage, 'slow-release': slow_release,
-          'blocked-table': blocked_table, 'slow-bank': slow_bank, 'restarting': restarting, 'bad-prices': bad_prices, 'two-at-once': two_at_once}
+          'blocked-table': blocked_table, 'slow-bank': slow_bank, 'restarting': restarting, 'bad-prices': bad_prices, 'two-at-once': two_at_once,
+          'wrong-address': wrong_address, 'read-only-db': read_only_db, 'slow-payments': slow_payments, 'database-down': database_down,
+          'wrong-suspect': wrong_suspect}
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['off']:
