@@ -427,3 +427,38 @@ else, and must say what is wrong, why, what to do, and whether it has been fixed
 **Limits:** one try per fault, and the stand-in is a model, not a person. Showing it to a friend is the real test.
 
 **Next:** checkpoint 7: many faults, harder ones, and a simple rule-based baseline. The outage will show whether the AI beats plain rules.
+
+## Checkpoint 7: Does the AI beat plain rules? (2026-12-23)
+
+**Question:** how often is the AI right, and is it better than a simple if-then program?
+
+**The rival:** `rules.py` reads exactly the same evidence lines and answers in the same form. It was committed before the harder faults
+existed. On evidence saved in checkpoints 5 and 6 it is right whenever that evidence is complete, also where the AI fell for the decoy.
+
+**Six harder faults** (`faults.py`), next to the three known ones and a healthy shop:
+
+| Fault | Why it is hard |
+|---|---|
+| slow-release | Looks just like the missing index, but it is the new version |
+| blocked-table | The errors point at payments; the cause sits in the database |
+| slow-bank | Nothing records the bank. It can only be found by ruling out the rest |
+| restarting | Payments may be up again by the time somebody looks |
+| bad-prices | A price import in the wrong unit. Orders crashes, though no code changed. **No rule covers this** |
+| two-at-once | Missing index and payments down. Only right when both are found |
+
+**Fairness, for and against:** I already had ideas for harder faults when I wrote the rules, so the rules may be better than a stranger's
+would be. What counts as right is fixed in `run.py` before running. The AI's instructions are unchanged since checkpoint 5.
+
+**Found while testing the faults:**
+- With a table locked, the database tool hung and lost everything, just when it mattered. Now each part fails on its own, for both rivals.
+- Prices can't be negative, the database refuses. So the import multiplies by 100,000 instead.
+- The first "restarting" was over in under a second and hurt only 3 customers a minute. Now payments is 4 s down, 5 s up.
+
+**The run:** three rounds in random order, 30 incidents. Each is investigated by the rules once and by two independent AI investigators at the
+same moment: 30 answers from the rules, 60 from the AI.
+
+**Predictions** (I have seen the rules' answers to four of the harder faults while testing, not the AI's):
+- **Rules:** all known faults right. Harder ones: about 14 of 18, always wrong on bad-prices, sometimes on restarting.
+- **AI:** 75% on known faults, 55% on harder ones. It wins only bad-prices, and only sometimes.
+- **Two at once:** the AI finds both in about half of the tries.
+- **Overall the rules win.** At least 10 of the AI's answers are wrong while it is 80% sure or more.

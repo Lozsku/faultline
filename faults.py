@@ -4,10 +4,18 @@ Break the shop on purpose. Nothing in the shop's logs, metrics or traces says wh
     uv run faults.py on slow-database     # the index behind "my orders" is gone
     uv run faults.py on bad-deploy        # orders 1.1.0 ships a bulk discount that crashes on 3 of anything
     uv run faults.py on payment-outage    # the payments service is down
+    uv run faults.py on slow-release      # orders 1.1.0 sorts "my orders" in a way no index helps with
+    uv run faults.py on blocked-table     # somebody locks the payments table and goes for lunch
+    uv run faults.py on slow-bank         # the bank takes 10 times as long
+    uv run faults.py on restarting        # the payments service stops and starts, over and over
+    uv run faults.py on bad-prices        # a price import in the wrong unit: everything costs 100,000 times too much
+    uv run faults.py on two-at-once       # slow-database and payment-outage together
     uv run faults.py off                  # heal everything
 """
 import difflib
 import json
+import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -16,14 +24,19 @@ from pathlib import Path
 
 FOLDER = Path(__file__).parent
 DEPLOYS = FOLDER / 'deploys.json'
+RESTARTER = FOLDER / '.restarter'  # the process that keeps restarting payments
 INDEX = 'orders_by_customer ON orders (customer_id, created_at DESC)'
 
-# the bad release, as (old code, new code) in shop/orders.py
+# the releases, as (old code, new code) in shop/orders.py
 RELEASE = [
     ("VERSION = '1.0.0'\n",
      "VERSION = '1.1.0'\nBULK_DISCOUNT = {1: 0, 2: 5}  # percent off when buying several of the same thing\n"),
     ("total = sum(prices[line.product_id] * line.quantity for line in order.lines)",
      "total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines)"),
+]
+SLOW_RELEASE = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ("ORDER BY created_at DESC LIMIT 20", "ORDER BY total_cents DESC, created_at DESC LIMIT 20"),
 ]
 
 
@@ -52,10 +65,10 @@ def slow_database():
     sql('DROP INDEX IF EXISTS orders_by_customer')
 
 
-def bad_deploy():
+def release(changes):
     good = code = (FOLDER / 'shop/orders.py').read_text()
-    for old, new in RELEASE:
-        assert code.count(old) == 1, f'shop/orders.py changed, update RELEASE: {old}'
+    for old, new in changes:
+        assert code.count(old) == 1, f'shop/orders.py changed, update the releases: {old}'
         code = code.replace(old, new)
     with tempfile.TemporaryDirectory() as folder:
         (Path(folder) / 'orders.py').write_text(code)
@@ -66,24 +79,74 @@ def bad_deploy():
     compose('up', '-d', '--wait', '--no-recreate', 'orders')
 
 
+def bad_deploy():
+    release(RELEASE)
+
+
+def slow_release():
+    release(SLOW_RELEASE)
+
+
 def payment_outage():
     compose('stop', 'payments')
 
 
+def blocked_table():
+    compose('exec', '-d', 'db', 'psql', '-U', 'postgres', '-d', 'shop', '-c', 'BEGIN', '-c', 'LOCK TABLE payments', '-c', 'SELECT pg_sleep(900)')
+
+
+def slow_bank():
+    compose('exec', '-T', 'payments', 'sh', '-c', 'echo 10 > /tmp/bank')
+
+
+def restarting():
+    keep = subprocess.Popen([sys.executable, __file__, 'keep-restarting'], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    RESTARTER.write_text(str(keep.pid))
+
+
+def keep_restarting():
+    while True:
+        compose('stop', '-t', '1', 'payments')
+        time.sleep(4)
+        compose('start', 'payments')
+        time.sleep(5)
+
+
+def bad_prices():
+    sql('UPDATE products SET price_cents = price_cents * 100000 WHERE price_cents < 100000')
+
+
+def two_at_once():
+    slow_database()
+    payment_outage()
+
+
 def off():
     deployed()
+    if RESTARTER.exists():
+        try:
+            os.killpg(int(RESTARTER.read_text()), signal.SIGTERM)  # it leads its own group, so a running docker command goes too
+        except ProcessLookupError:
+            pass
+        RESTARTER.unlink()
+    sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND pid <> pg_backend_pid()")
+    sql('UPDATE products SET price_cents = price_cents / 100000 WHERE price_cents > 100000')
     sql(f'CREATE INDEX IF NOT EXISTS {INDEX}')
     compose('up', '-d', '--wait', 'payments')
+    compose('exec', '-T', 'payments', 'rm', '-f', '/tmp/bank')
     if "VERSION = '1.0.0'" not in compose('exec', '-T', 'orders', 'cat', '/app/shop/orders.py'):
         compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'orders')  # back to the code in the image
 
 
-FAULTS = {'slow-database': slow_database, 'bad-deploy': bad_deploy, 'payment-outage': payment_outage}
+FAULTS = {'slow-database': slow_database, 'bad-deploy': bad_deploy, 'payment-outage': payment_outage, 'slow-release': slow_release,
+          'blocked-table': blocked_table, 'slow-bank': slow_bank, 'restarting': restarting, 'bad-prices': bad_prices, 'two-at-once': two_at_once}
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['off']:
         off()
     elif len(sys.argv) == 3 and sys.argv[1] == 'on' and sys.argv[2] in FAULTS:
         FAULTS[sys.argv[2]]()
+    elif sys.argv[1:] == ['keep-restarting']:
+        keep_restarting()
     else:
         sys.exit(__doc__)

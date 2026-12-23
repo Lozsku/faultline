@@ -5,3 +5,4 @@ __pycache__/
 deploys.json
 investigations/
 experiments/cp6-dashboard/film/
+.restarter

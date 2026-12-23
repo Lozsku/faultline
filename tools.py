@@ -117,14 +117,20 @@ class Tools:
                 for d in json.loads(DEPLOYS.read_text())] if DEPLOYS.exists() else []
 
     def database_state(self):
-        ask = lambda q: subprocess.run(
-            ['docker', 'compose', 'exec', '-T', '-e', 'PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000', 'db',
-             'psql', '-U', 'postgres', '-d', 'shop', '-Atc', q], check=True, capture_output=True, text=True, cwd=FOLDER).stdout.splitlines()
-        return ([f'table {x}' for x in ask("SELECT relname || ', about ' || n_live_tup || ' rows, indexes: ' || coalesce((SELECT "
-                                           "string_agg(regexp_replace(indexdef, '^.* USING ', ''), '; ') FROM pg_indexes WHERE tablename = relname), 'none') "
-                                           "FROM pg_stat_user_tables ORDER BY relname")]
-                + [f'connections: {x}' for x in ask("SELECT count(*) || ' ' || coalesce(state, 'background') FROM pg_stat_activity WHERE datname = 'shop' GROUP BY state")]
-                + [f'waiting for a lock: {x}' for x in ask('SELECT count(*) FROM pg_locks WHERE NOT granted')])
+        def ask(label, query):
+            """Each question on its own: when a table is locked one of them may hang, and the others still matter."""
+            try:
+                out = subprocess.run(
+                    ['docker', 'compose', 'exec', '-T', '-e', 'PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=3000', 'db',
+                     'psql', '-U', 'postgres', '-d', 'shop', '-Atc', query], check=True, capture_output=True, text=True, cwd=FOLDER).stdout
+                return [f'{label} {x}' for x in out.splitlines()]
+            except subprocess.CalledProcessError as error:
+                return [f'{label} could not be read: {error.stderr.strip().splitlines()[-1] if error.stderr.strip() else "no answer"}']
+        return (ask('table', "SELECT relname || ', about ' || n_live_tup || ' rows, indexes: ' || coalesce((SELECT "
+                             "string_agg(regexp_replace(indexdef, '^.* USING ', ''), '; ') FROM pg_indexes WHERE tablename = relname), 'none') "
+                             "FROM pg_stat_user_tables ORDER BY relname")
+                + ask('connections:', "SELECT count(*) || ' ' || coalesce(state, 'background') FROM pg_stat_activity WHERE datname = 'shop' GROUP BY state")
+                + ask('waiting for a lock:', 'SELECT count(*) FROM pg_locks WHERE NOT granted'))
 
     def service_state(self):
         out = subprocess.run(['docker', 'compose', 'ps', '-a', '--format', 'json'], check=True, capture_output=True, text=True, cwd=FOLDER).stdout

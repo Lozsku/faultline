@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import random
+from pathlib import Path
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from shop import watch
@@ -9,6 +10,7 @@ from shop.db import lifespan, pool
 
 VERSION = '1.0.0'
 BANK_SECONDS = 0.05  # typical time the bank takes to answer
+BANK_TROUBLE = Path('/tmp/bank')  # the bank is outside our control: a number in this file makes it that many times slower
 log = logging.getLogger('payments')
 
 app = FastAPI(title='payments', lifespan=lifespan)
@@ -23,7 +25,8 @@ class Charge(BaseModel):
 
 async def bank(card):
     """Mostly about 50 ms, sometimes much longer. The same card always takes the same time, so runs can be repeated."""
-    await asyncio.sleep(BANK_SECONDS * random.Random(card).lognormvariate(0, 0.4))
+    slower = float(BANK_TROUBLE.read_text()) if BANK_TROUBLE.exists() else 1
+    await asyncio.sleep(slower * BANK_SECONDS * random.Random(card).lognormvariate(0, 0.4))
     return 'declined' if card.startswith('declined') else 'paid'
 
 
