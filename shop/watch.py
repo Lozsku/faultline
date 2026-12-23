@@ -24,13 +24,13 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 METRICS_EVERY = 5000  # milliseconds
 
 
-def start(app, name):
+def start(app, name, version):
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s: %(message)s')
     logging.getLogger('httpx').setLevel(logging.WARNING)  # it logs every call, and the traces already show them
     url = os.environ.get('WATCH_URL')
     if not url:
         return
-    who = Resource.create({'service.name': name})
+    who = Resource.create({'service.name': name, 'service.version': version})
 
     # everything is sent in batches from a background thread, so customers never wait for it
     traces = TracerProvider(resource=who)
@@ -39,7 +39,10 @@ def start(app, name):
         OTLPMetricExporter(endpoint=f'{url}/v1/metrics'), export_interval_millis=METRICS_EVERY)], resource=who)
     logs = LoggerProvider(resource=who)
     logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter(endpoint=f'{url}/v1/logs')))
-    logging.getLogger().addHandler(LoggingHandler(level=logging.INFO, logger_provider=logs))
+    handler = LoggingHandler(level=logging.INFO, logger_provider=logs)
+    logging.getLogger().addHandler(handler)
+    logging.getLogger('uvicorn').addHandler(handler)  # crashes are logged by the web server, which keeps its own logger
+    logging.getLogger(name).info('%s %s started', name, version)
 
     # time every request in, every call to the other service, and every database query
     FastAPIInstrumentor.instrument_app(app, tracer_provider=traces, meter_provider=metrics,

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from shop import db, watch
 from shop.db import pool
 
+VERSION = '1.0.0'
 PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')
 PAYMENT_TIMEOUT = 2.0  # seconds
 log = logging.getLogger('orders')
@@ -20,7 +21,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title='orders', lifespan=lifespan)
-watch.start(app, 'orders')
+watch.start(app, 'orders', VERSION)
 
 
 class Line(BaseModel):
@@ -44,7 +45,7 @@ async def products():
 async def history(customer_id: int):
     async with pool.connection() as db:
         return await (await db.execute(
-            'SELECT * FROM orders WHERE customer_id = %s ORDER BY id DESC LIMIT 20', (customer_id,))).fetchall()
+            'SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20', (customer_id,))).fetchall()
 
 
 @app.post('/orders', status_code=201)

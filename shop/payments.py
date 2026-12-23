@@ -7,11 +7,12 @@ from pydantic import BaseModel, Field
 from shop import watch
 from shop.db import lifespan, pool
 
+VERSION = '1.0.0'
 BANK_SECONDS = 0.05  # typical time the bank takes to answer
 log = logging.getLogger('payments')
 
 app = FastAPI(title='payments', lifespan=lifespan)
-watch.start(app, 'payments')
+watch.start(app, 'payments', VERSION)
 
 
 class Charge(BaseModel):

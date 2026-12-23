@@ -136,3 +136,29 @@ time) is not in the difference. The buying numbers at 100/s lean 1 ms towards "w
 **Mistake on the way:** a line in the lost-data check was not valid Python. It failed at once, before sending anything.
 
 **Checkpoint 2 done.** Next: checkpoint 3, three faults that can be switched on.
+
+## Checkpoint 3: Breaking it (2026-12-23)
+
+**Question:** does each fault leave its own fingerprint? If two look alike, no investigator could tell them apart.
+
+**What was built:** `faults.py` switches three faults on and off:
+- **slow-database:** the index behind "my orders" is dropped.
+- **bad-deploy:** orders 1.1.0 goes live with a bulk discount that knows 1 and 2 of something, but not 3.
+- **payment-outage:** the payments service stops.
+
+**The first slow database was too gentle.** Without its index, "my orders" only went from 2 to 3.5 ms: Postgres walked through the
+orders backwards using another index. So the shop now has 1,000,000 past orders instead of 200,000, and sorts them by date. Now it goes
+from 1 to 12 ms. This changes the normal shop, so normal is measured again here.
+
+**Checks before measuring** (`checks/check_faults.py`): 13 of 13 pass, and so do the earlier 19 shop and 9 watching checks.
+- Each fault breaks what it should and nothing else, and heals completely.
+- No log line contains the name of a fault, so an investigator can't cheat.
+
+**Predictions, written before running** (the same 2,000 requests at 200/s; 312 purchases, 12 with a declined card):
+
+| | Normal | slow-database | bad-deploy | payment-outage |
+|---|---|---|---|---|
+| Browse, median | 2 ms | 3 ms | 2 ms | 2 ms |
+| My orders, median | 2 ms | 20 ms | 2 ms | 2 ms |
+| Purchases that fail | 0% | 0% | about 60%, code 500 | 100%, code 502 |
+| Purchases seen by payments | 312 | 312 | about 125 | 0 |

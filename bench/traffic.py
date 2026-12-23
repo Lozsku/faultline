@@ -40,7 +40,7 @@ async def send(client, due, request, done):
     except httpx.HTTPError:
         status = 0  # no answer at all
     now = time.perf_counter()
-    done(kind, status, now - due, sent - due)
+    done(kind, status, now - due, sent - due, due)
 
 
 async def arrivals(client, rng, rate, count, done):
@@ -79,10 +79,10 @@ async def replay(rate):
         start = time.perf_counter()
         await arrivals(c, random.Random(SEED), rate, REQUESTS, lambda *row: rows.append(row))
         seconds = time.perf_counter() - start
-    rows = [[kind, status, round(took, 5), round(late, 5)] for kind, status, took, late in rows]
+    rows = [[kind, status, round(took, 5), round(late, 5), round(due - start, 3)] for kind, status, took, late, due in rows]
     text = ',\n'.join(json.dumps(row) for row in rows)
     print(
-        f'{{"rate": {rate}, "seconds": {seconds:.3f}, "columns": ["kind", "status", "took", "sent_late"], "rows": [\n{text}\n]}}')
+        f'{{"rate": {rate}, "seconds": {seconds:.3f}, "columns": ["kind", "status", "took", "sent_late", "at"], "rows": [\n{text}\n]}}')
     print(f'{len(rows) / seconds:.1f} requests/s', dict(sorted(Counter(f'{r[0]} {r[1]}' for r in rows).items())), file=sys.stderr)
 
 

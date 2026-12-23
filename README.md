@@ -19,7 +19,9 @@ Needs Docker with Compose, and `uv` for the checks.
 docker compose up --build        # the whole shop, with customers; API page at http://127.0.0.1:8100/docs
 uv run -m checks.check_shop      # in a second terminal: is it correct?
 uv run -m checks.check_watch     # can one purchase be followed? Grafana is at http://127.0.0.1:3000
-docker compose down              # stop it and forget the data
+uv run faults.py on bad-deploy   # break it: slow-database, bad-deploy or payment-outage
+uv run faults.py off             # heal it
+docker compose down -v           # stop it and forget the data
 ```
 
 ## Find your way around
@@ -29,7 +31,8 @@ docker compose down              # stop it and forget the data
 | [`shop/orders.py`](shop/orders.py) | The service customers talk to. **Start here** |
 | [`shop/payments.py`](shop/payments.py) | Charges a card once per order. **Then here** |
 | [`shop/watch.py`](shop/watch.py) | Logs, metrics and traces |
-| [`shop/schema.sql`](shop/schema.sql) | The tables, and 200,000 past orders |
+| [`shop/schema.sql`](shop/schema.sql) | The tables, and 1,000,000 past orders |
+| [`faults.py`](faults.py) | Breaks the shop in three ways, and heals it |
 | [`bench/traffic.py`](bench/traffic.py) | Pretend customers: live, or the same 2,000 requests replayed |
 | [`bench/summary.py`](bench/summary.py) | Turns raw results into the numbers in the journal |
 | [`checks/`](checks) | Is it correct? |
