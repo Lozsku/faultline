@@ -1,0 +1,473 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{enumitem}
+\usepackage{pifont}
+\usepackage{float}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\half}{$\sim$}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\title{\textbf{Right Label, Wrong Reason: Measuring an AI Incident\\Investigator Against Plain Rules}}
+\author{Harsha Vardhan Somisetty\thanks{Code, raw results and journal are in the Faultline repository, not yet public at the time of writing.}}
+\date{December 2026}
+
+% Title between a thick rule above and a thin rule below (NeurIPS / arXiv style)
+\makeatletter
+\renewcommand{\@maketitle}{%
+  \newpage\null\vskip -1.5em
+  \hrule height 4pt\vskip 0.25in
+  \begin{center}{\LARGE\@title\par}\end{center}
+  \vskip 0.22in\hrule height 1pt\vskip 0.3in
+  \begin{center}
+    {\large\lineskip .5em\begin{tabular}[t]{c}\@author\end{tabular}\par}
+    \vskip 0.6em{\large\@date}
+  \end{center}
+  \par\vskip 1.2em}
+\makeatother
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Language-model agents are increasingly proposed for finding the cause of incidents in running software. This report asks how
+often a small one is right, and whether it beats a short program of if--then rules. A shop of two services and a database is broken on purpose
+in 14 ways while simulated customers use it. A detector notices the damage, and an agent built on a free model (Gemini 3.5
+Flash-Lite) investigates with six read-only tools and must cite numbered evidence. Rules that read the same evidence were written
+before most of the faults existed. Predictions were written before each comparison. Over 30 incidents the agent beats the rules by 87\% to 80\% when only its label
+is scored. Once its explanations are read as well, it drops to 80\%, a tie: five times it chose the right category, ``bad data'', without noticing that all
+prices were 100,000 times too high. The two differ in what they know about themselves: the rules were right all 24 times they
+were at least 50\% confident, whereas the agent was at least 90\% confident in 11 of its 12 wrong answers. This suggested asking the rules first
+and the agent only when they are unsure. On 25 fresh incidents, including five new kinds of fault, that combination was right 76\% of the
+time, against 72\% for the agent alone and 56\% for the rules, with 64\% fewer agent investigations. The one-incident lead over the agent is
+within chance; the saving is not explained by lost accuracy. A harmless release placed just before an unrelated fault misled both, three times out of
+three. The samples are small, the faults home-made, and the explanations were judged by a language model that was not blinded.
+\end{abstract}
+
+% =====================================================================================================================
+\section{Introduction}
+
+When a website breaks, somebody has to find out why, usually under time pressure and from logs, metrics and traces that show symptoms rather than
+causes. Language models that can call tools are an obvious candidate for a first look. Published results are mixed. On OpenRCA, a benchmark of 335 real
+failures, the best model tested at publication solved 11\% of the cases \citep{xu2025openrca}. At the same time, simple rules have been found to match or
+beat specialised models on several public benchmarks \citep{fang2025rethinking}, which raises the question of what a good score shows.
+
+This report studies the question at the smallest useful scale: one shop that fits on a laptop, faults whose true cause is known because they were
+injected, one agent, and one honest rival. Three choices shape it. The rival reads \emph{exactly the same evidence} as the agent and was committed to version control before the
+harder faults were built. What counts as correct, and a prediction of the outcome, were written down before each comparison. And the agent's explanations were read, not only its labels.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item A small, complete testbed: a shop, a detector, 14 injectable faults, an agent, a rule-based rival and a dashboard, in about 1,100 lines of Python
+(Figure~\ref{fig:system}, Table~\ref{tab:faults}).
+\item A comparison on 30 incidents in which the agent's lead exists only while labels are scored and disappears when its reasons are read
+(\S\ref{sec:first}).
+\item A comparison of stated confidence, which is informative for the rules and nearly useless for the agent (\S\ref{sec:confidence}).
+\item A test, on 25 fresh incidents, of the combination those results suggested, including a fault designed to break it (\S\ref{sec:together}), and a ledger of predictions and
+outcomes (\S\ref{sec:predictions}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner xsep=5pt},
+  part/.style={box, fill=blue!6}]
+\node[box] (customers) {customers\\[-1pt]{\footnotesize simulated}};
+\node[box, right=10mm of customers] (orders) {orders\\[-1pt]{\footnotesize service}};
+\node[box, right=7mm of orders] (payments) {payments\\[-1pt]{\footnotesize service}};
+\node[box, right=7mm of payments] (db) {database\\[-1pt]{\footnotesize 1M past orders}};
+\node[box, right=12mm of db, draw=red!70!black] (faults) {faults\\[-1pt]{\footnotesize 14 kinds}};
+\node[draw, dashed, rounded corners=3pt, fit=(orders)(payments)(db), inner sep=4pt] (shop) {};
+\node[part, below=11mm of payments] (watch) {logs, metrics, traces};
+\node[part, below=11mm of customers] (detect) {detector\\[-1pt]{\footnotesize are customers hurt?}};
+\node[part, below=11mm of faults] (tools) {six read-only tools\\[-1pt]{\footnotesize numbered evidence}};
+\node[part, below=11mm of watch] (rules) {rules};
+\node[part, right=26mm of rules] (agent) {agent\\[-1pt]{\footnotesize language model}};
+\node[box, below=8mm of rules, minimum width=112mm] (page) {dashboard: likely cause and its evidence; a person decides};
+\draw[->] (customers) -- (orders);
+\draw[->] (orders) -- (payments);
+\draw[->] (payments) -- (db);
+\draw[->, red!70!black] (faults) -- (shop);
+\draw[->] (shop.south -| watch) -- (watch);
+\draw[->] (watch) -- (detect);
+\draw[->] (watch) -- (tools);
+\draw[->] (detect) |- node[pos=0.75, above, font=\footnotesize] {incident} (rules);
+\draw[->] (rules) -- node[above, font=\footnotesize] {below 50\% sure} (agent);
+\draw[->] ([xshift=8mm]tools.south) |- (agent);
+\draw[->] ([xshift=4mm]tools.south west) -- ++(0,-4mm) -| (rules.north);
+\draw[->] (rules) -- node[left, font=\footnotesize] {sure} (page);
+\draw[->] (agent.south) -- (agent.south |- page.north);
+\end{tikzpicture}
+\caption{The finished system. In the comparisons, rules and agent both investigate every incident.}
+\label{fig:system}
+\end{figure}
+
+% =====================================================================================================================
+\section{The testbed}
+\label{sec:testbed}
+
+\paragraph{Shop.} Customers browse products (60\% of requests), look at their past orders (25\%) or buy (15\%). Buying goes through an \code{orders} service to a \code{payments} service, which
+waits for a simulated bank with a median of 50\,ms and stores the result. Both are written in FastAPI and share a PostgreSQL database with one million past orders. Everything runs in containers on an Apple M5 MacBook Air
+with 16\,GB of memory. On a normal day, looking takes about 2\,ms and buying 57\,ms, and 18,000 replayed requests produced no error.
+
+\paragraph{Telemetry.} OpenTelemetry records every request, call and query; logs carry the identifier of their trace. Sending 2,000 requests at 400 per second lost no
+log line or trace of any of the 312 purchases. Watching costs 25 to 29\% more processor time in \code{orders} and no measurable delay.
+
+\paragraph{Detector.} Every two seconds the detector compares the last 20\,s with fixed limits. It opens an incident when more than 5\% of the requests to a page fail, or
+when the slowest 5\% exceed a limit in milliseconds, and in both cases at least three customers are affected. It reports what hurts and never why. The rule was chosen
+by replaying 16 candidates over one recording (Table~\ref{tab:detector}). Speed and failures need separate alarms, because a
+failing shop looks \emph{fast}: a purchase that crashes takes 4\,ms instead of 57. The requirement of three customers was added after two slow
+requests out of 18 had caused a false alarm. In the first comparison below, 27 faults were noticed after 3.5 to 16.7\,s (median 5.2).
+
+\begin{table}[t]
+\centering
+\small
+\caption{Choosing an alarm: seconds until each fault was noticed, three tries each, with 20\,s of history, and false alarms in four healthy minutes.}
+\label{tab:detector}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Alarm on & Slow database & Bad release & Payments down & False alarms \\
+\midrule
+More than 5\% failing & never & 3.7, 4.5, 4.4 & 4.5, 4.4, 4.4 & 0 \\
+Median time & 13.7, 12.6, 12.4 & never & never & 0 \\
+Slowest 5\% & 3.7, 2.6, 7.4 & never & never & 0 \\
+Slowest 1\% & 3.7, 2.6, 2.4 & unreliable & unreliable & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Faults.} Table~\ref{tab:faults} lists all 14, in three groups by when they were built. No log line, setting or file that the investigators can see names a fault. In addition, a harmless
+release of \code{payments} (a reworded log line, about five minutes old) is always in the deployment history, so ``something was deployed'' proves nothing.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\caption{The faults, and the place and kind that count as correct. The kind is chosen from a fixed list. *: any place.}
+\label{tab:faults}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Fault & What is done & What makes it hard & Correct label \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Known: before the rules were written}} \\
+slow-database & index of the order history dropped & no error anywhere & database: missing index \\
+bad-deploy & new release crashes on quantity 3 & & orders: code change \\
+payment-outage & \code{payments} stopped & the harmless release & payments: service down \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Harder: after the rules were written}} \\
+slow-release & new release cannot use the index & looks like slow-database & orders: code change \\
+blocked-table & a lock on the payments table & errors point at \code{payments} & database: lock \\
+slow-bank & the bank takes ten times as long & nothing records the bank & bank or payments: slow dependency \\
+restarting & \code{payments} down 4\,s, up 5\,s, repeatedly & may be up when looked at & payments: service down \\
+bad-prices & price import multiplies by 100,000 & orders crash, no release & *: bad data \\
+two-at-once & slow-database and payment-outage & one hides the other & both \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{New: for the second comparison only}} \\
+wrong-address & \code{orders} has a typo in the address of \code{payments} & \code{payments} is healthy & *: configuration \\
+read-only-db & database switched to read-only & only purchases fail & *: configuration \\
+slow-payments & new release waits 0.5\,s per purchase & & payments: code change \\
+database-down & database stopped & everything fails & database: service down \\
+wrong-suspect & bad-prices just after a harmless release of \code{orders} & the innocent release & *: bad data \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================================
+\section{Two investigators}
+\label{sec:investigators}
+
+\paragraph{Evidence.} Both work from the same six read-only tools: numbers per page, logs, the time of every step inside real requests, recent releases with their code
+changes, the state of the database, and the state of the services. Each tool compares a healthy stretch before the incident with the time since. Every
+line gets an identifier such as E2.4. Because traces arrive about ten seconds late, both wait until 20\,s after the alarm.
+
+\paragraph{Agent.} The agent alternates between reasoning and tool calls, in the manner of ReAct \citep{yao2022react}. It uses Gemini 3.5 Flash-Lite through its free tier, chosen for speed and availability. It has at most eight
+turns and then must submit up to three ranked causes, each with a place, a kind, a confidence, an explanation and the identifiers of its evidence, and a suggested fix. A diagnosis that cites nothing, or an identifier that was never shown, is
+sent back. Its instructions warn that two events close in time need not be cause and effect. After a first test, the answer ``nothing is wrong'' and one line about it were added; nothing has changed since then, before either comparison.
+
+\paragraph{Rules.} The rival is a 101-line program that calls all six tools once and applies conditions in a fixed order: a service that is not running, queries waiting for a lock, a
+crash that was not there before, a step at least three times and 5\,ms slower than before. It blames a release only if it is less than a minute old. Each rule carries a
+confidence that was set by hand; when customers are hurt but no specific cause fits, it is 40\% or less. The rules give a one-line explanation and no fix.
+
+\paragraph{Scoring.} An answer is correct \emph{by label} if its first cause has the right place and kind; for two-at-once, both causes must be named. The accepted labels were fixed before each comparison. Afterwards, every
+explanation of the agent was read, and the verdict was changed where it clearly contradicted the label (\emph{after reading}). For the second comparison, a sentence saying what
+the explanation must contain was also fixed beforehand for each new fault. \textbf{The reader was a language model}, Claude, the same assistant that was used to build the project. It knew the true
+cause and which answers were the agent's. It gave a reason for each of the seven changes, and all 85 answers are published next to the true causes so that they can be checked. No person has verified the verdicts yet.
+
+\paragraph{Protocol.} Code, accepted labels and predictions were committed before each comparison. Incidents run in random order, at least 65\,s apart, and start only when the shop is healthy.
+
+% =====================================================================================================================
+\section{First comparison}
+\label{sec:first}
+
+\paragraph{Setup.} The nine known and harder faults and a healthy shop, in which ``a colleague asks what is wrong'', were each run three times: 30 incidents. The rules answered each once. Two
+independent agents investigated each at the same time, giving 60 answers.
+
+\paragraph{By label the agent wins.} It is correct in 52 of 60 answers (87\%), the rules in 24 of 30 (80\%). On the three known faults both are perfect; on the six harder ones the agent
+gets 28 of 36 and the rules 12 of 18.
+
+\paragraph{After reading, they tie.} Six verdicts changed (circles in Figure~\ref{fig:answers}a). Five concern bad-prices. The agent said ``bad data'', the accepted label, and explained that order totals no
+longer fit the database column. That is the symptom. It never said that prices were wrong, although in most cases a log line in front of it showed a
+customer paying more than 350 million cents. Its usual fix, a larger column, would have let the shop charge customers 100,000 times too much. In the sixth, on blocked-table, the
+label named the wrong place but the text described the lock correctly, so the agent gained a point. The result is 48 of 60, or 80\% (Figure~\ref{fig:scores}a).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/answers.pdf}
+\caption{Every answer, after reading. Filled: correct. Crossed: wrong. Circled: the verdict differs from the label's. In (a), each pair of neighbouring agent answers belongs to one
+incident. In (b), a bar below a cell marks the incidents in which the rules were unsure and the agent's answer was used.}
+\label{fig:answers}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/scores.pdf}
+\caption{Accuracy by scoring method. Error bars are 95\% Wilson intervals with the number of \emph{incidents} (30 and 25) as sample size, because the two agent answers to one incident agree in 28 of 30
+cases and are not independent. The rules' explanations are fixed sentences tied to their labels, so their score does not change.}
+\label{fig:scores}
+\end{figure}
+
+\paragraph{They fail in different places.} The rules look once, so a service that is up at that moment is never suspected; they missed restarting every time, while the agent
+read the pattern from the logs in 6 of 6 answers. No rule covers bad-prices. In return, the agent missed the lock in 3 of 6 answers and the second of two faults in 2 of 6, which the rules never did. The rules
+needed 0.8\,s (median), the agent 11.7\,s and 6,400 tokens.
+
+\paragraph{Citations did not prevent errors.} In all 85 investigations of this study, the check for invented evidence never had to reject an answer. All 19 wrong
+answers cited lines that exist. In an earlier, smaller test the agent twice blamed the harmless release for a payment outage, by connecting two true lines, ``deployed five
+minutes ago'' and ``exited 29 seconds ago''. A citation shows where a claim comes from. It does not show that the conclusion follows.
+
+% =====================================================================================================================
+\section{Who knows when they are wrong?}
+\label{sec:confidence}
+
+In the first comparison the rules were at least 50\% confident 24 times and right each time; all six misses came with 40\% or less. The agent was at least 90\% confident in 58 of 60 answers, 11 of them wrong.
+Figure~\ref{fig:confidence} shows both comparisons together. Below 50\%, the rules were right 0 of 15 times, above it 38 of 40. The agent said 100\% in 64 of 85 answers and was
+right in 51 of those (80\%), hardly different from its overall 78\%. Such overconfidence is known from other tasks \citep{xiong2023uncertainty}.
+
+The rules owe their advantage to a simple property: a rule that does not match says so. Their numbers are not calibrated probabilities, only a hand-made order that separates ``a
+specific pattern fits'' from ``something is wrong here''.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/confidence.pdf}
+\caption{Stated confidence of the first cause and correctness after reading, both comparisons. Labels give correct answers out of all answers at that level.}
+\label{fig:confidence}
+\end{figure}
+
+% =====================================================================================================================
+\section{Rules first, the agent when they are unsure}
+\label{sec:together}
+
+\paragraph{The idea, and why it needed a new test.} If the rules know when they are lost, the agent need only be asked then. Applied to the results of the first comparison, this scores 27 of 30 (90\%) with a fifth of the
+incidents sent to the agent. But the idea and its threshold of 50\% came from those same results, so this number is no evidence.
+
+\paragraph{Setup.} Five new kinds of fault were built, unseen by either side, and run three times each, together with one run of each of the ten earlier cases: 25 incidents. Rules, threshold and instructions were frozen. One of the new faults, wrong-suspect,
+was designed to break the combination: the rules trust a crash that follows a release, so they should be confident and wrong. Rules and one agent answered every incident, and the combination's
+score was computed from these saved answers, so that all three are compared on identical evidence.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Second comparison, 25 fresh incidents, correct answers after reading.}
+\label{tab:fresh}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Rules & Agent & Rules first \\
+\midrule
+New faults (15) & 6 & 10 & 10 \\
+Earlier faults and healthy shop (10) & 8 & 8 & 9 \\
+\midrule
+All (25) & 14 (56\%) & 18 (72\%) & \textbf{19 (76\%)} \\
+All, by label & 14 & 19 & 20 \\
+Agent investigations & 0 & 25 & \textbf{9} \\
+Agent tokens & 0 & 197,000 & 83,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Result.} The combination is right in 19 of 25 incidents, well short of 90\% but no worse than either part (Table~\ref{tab:fresh}). Compared incident by incident, it beats the agent once and never loses to it; it beats the
+rules five times and never loses. Exact McNemar tests give $p=1$ and $p=0.06$, so neither lead is established at this size. What it clearly does is save work: 64\% fewer
+investigations and 58\% fewer tokens. The saving depends on how many incidents fit a rule, and this mix was chosen by the experimenter.
+
+\paragraph{The agent is worth having for the unforeseen.} On the new faults it was right 10 times, the rules 6. All six of theirs were cases that existing rules happened to cover. The agent
+had never been told about read-only databases, but found the error message and drew the conclusion, three times out of three.
+
+\paragraph{The trap worked on everyone.} In all three wrong-suspect incidents both investigators blamed the harmless release, the agent with 100\% confidence each time. Its code change was among the evidence and touched
+only the version number and the wording of a log line. The rules were confident in two of the three; in the third they were unsure and handed over to an agent that was wrong as well. The instruction to
+distrust coincidence did not help.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/incident.pdf}
+\caption{The finished system on one live incident (read-only-db). The failing share is measured over the last 20\,s, so it rises and falls gradually. The rules were unsure, and the
+agent's answer was correct. Most of the 33\,s is spent waiting for telemetry to arrive.}
+\label{fig:incident}
+\end{figure}
+
+\paragraph{In use.} The dashboard now works this way. Two live incidents were recorded as a demonstration: a bad release, answered by the rules after 27\,s, and a read-only database, answered by the agent after 33\,s
+(Figure~\ref{fig:incident}). Both answers were correct. The system only suggests; nothing it does can change the shop.
+
+% =====================================================================================================================
+\section{How good were the predictions?}
+\label{sec:predictions}
+
+Table~\ref{tab:predictions} lists a selection. Before the first comparison the agent was underestimated on both groups of faults, and the rules were expected to win. For the second, the combination's score was
+predicted exactly and the other two to within one incident, including which faults the agent would miss. One likely reason is that the first comparison had by then shown how both fail.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Selected predictions, written before each run, and outcomes. \cmark: right; \xmark: wrong; \half: partly right.}
+\label{tab:predictions}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{5.2cm}c@{}}
+\toprule
+Topic & Prediction & Outcome & \\
+\midrule
+Shop & 400 requests/s is near its limit & no slower than at 100 & \xmark \\
+Telemetry & 60\% more processor time & 25--29\% & \xmark \\
+Detector & Median alarm needs 8, 13, 18\,s with 10, 20, 30\,s of history & 7.9, 12.9, 17.9\,s & \cmark \\
+Detector & Slowest 5\%: one to five false alarms & none in the recording, one later & \half \\
+Agent, first test & The slow database is hardest & the payment outage was & \xmark \\
+First comparison & Rules: known faults all right, harder about 14 of 18 & all, 12 of 18 & \half \\
+First comparison & Agent: 75\% on known faults, 55\% on harder ones & 100\%, 67\% & \xmark \\
+First comparison & The rules win overall & tie after reading, agent ahead by label & \xmark \\
+First comparison & At least 10 agent answers wrong at 80\% confidence or more & 11 (7 by label) & \cmark \\
+Second comparison & Rules 15, agent 17, rules first 19 of 25 & 14, 18, 19 & \half \\
+Second comparison & The agent misses every wrong-suspect and at least one wrong-address & three and two & \cmark \\
+Second comparison & Rules confident and wrong in all three wrong-suspects & in two & \half \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================================
+\section{Related work}
+
+\paragraph{Benchmarks.} OpenRCA \citep{xu2025openrca} uses recorded telemetry of 335 enterprise failures, RCAEval \citep{pham2024rcaeval} offers 735 cases with fifteen baselines, and AIOpsLab
+\citep{chen2025aiopslab} deploys live services, injects faults and lets agents act on them. Injecting faults to learn about a running system goes back to chaos engineering \citep{basiri2016chaos}. The testbed here
+follows the same pattern at a much smaller size.
+
+\paragraph{Agents for root causes.} RCACopilot \citep{chen2023rcacopilot} matches an incident to a hand-written handler that collects diagnostics and then lets a model predict the category of the cause. \citet{roy2024agents} evaluate a ReAct agent with
+retrieval tools on production incidents.
+
+\paragraph{Evaluating the reasoning.} That final answers are not enough has been argued at larger scale. \citet{kim2026fail} classify the failures of 1,675 agent runs into 12 types, among which misread data and incomplete exploration are the most common.
+\citet{riddell2026stalled} study reasoning failures in a controlled setting, and Cloud-OpsBench \citep{wang2026cloudopsbench} reports that high accuracy often hides incomplete investigations. The bad-prices case is a small, concrete instance of
+this. \citet{fang2025rethinking} show that simple rules can rival published models on common benchmarks, which is a reason to report such a rival next to any agent.
+
+\paragraph{Asking the expensive model last.} Cascades such as FrugalGPT \citep{chen2023frugalgpt} query cheaper models first and stop when an answer is good enough. The combination in \S\ref{sec:together} is a cascade whose first stage is not a model.
+
+\section{Limitations}
+
+\textbf{Size.} There are 55 incidents in total and at most four of any kind. The intervals in Figure~\ref{fig:scores} span 25 to 36 points, and they treat a hand-picked set of faults as if it were a random sample.
+\textbf{Realism.} The shop has two services, and all faults were injected at full strength. Real incidents are larger, messier and start slowly.
+\textbf{Independence.} Faults, rules, predictions and accepted labels come from one author working with one assistant. Ideas for harder faults existed when the rules were written, which may favour them.
+\textbf{Judging.} The same assistant judged the explanations, without blinding, and only the agent's answers could lose or gain by it. Some verdicts are open to argument. The explanations for read-only-db
+place the read-only setting on the connection of \code{orders} rather than on the database as a whole, and the accepted answer for wrong-address also lists an innocent release as a second cause. If these four were rejected, the agent would fall to
+14 of 25 and the combination to 15, level with the rules within one incident. The conclusion that the agent helps with unforeseen faults rests on these readings.
+\textbf{Unexplained variation.} In earlier tests with the right alarm, the agent solved the payment outage in only 3 of 6 tries, with the same decoy and all but one line of the same instructions; in the first comparison it solved 6 of 6. A single evening's score should not be taken as fixed.
+\textbf{One model.} Only one small, free model was evaluated in the comparisons. A stronger one may avoid some of these errors.
+
+\section{Conclusion}
+
+Whether the agent beat a 101-line program depended on what was scored. By label it did; once its reasons were read, it did not. For anyone who acts on a diagnosis the reason matters, because the fix
+follows from it. The most useful difference between the two was not accuracy but self-knowledge: the rules were silent when nothing fitted, and that was enough to decide when a language model is worth asking. On fresh
+incidents this kept the agent's accuracy at about a third of its investigations. The clearest weakness left is shared by both. A recent change is an attractive suspect, and neither asked whether what it changed could have caused
+the damage. Making them ask is the next experiment. The prediction left here is that a rule comparing the changed lines with the failing step will fix the trap for the rules, and that a further sentence in the prompt will not fix it for the agent.
+
+\clearpage
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+% =====================================================================================================================
+\appendix
+\section{First comparison by fault}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Correct answers in the first comparison.}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Fault & Rules & Agent, by label & Agent, after reading \\
+\midrule
+slow-database, bad-deploy, payment-outage & 9 of 9 & 18 of 18 & 18 of 18 \\
+slow-release & 3 of 3 & 6 of 6 & 6 of 6 \\
+blocked-table & 3 of 3 & 2 of 6 & 3 of 6 \\
+slow-bank & 3 of 3 & 5 of 6 & 5 of 6 \\
+restarting & 0 of 3 & 6 of 6 & 6 of 6 \\
+bad-prices & 0 of 3 & 5 of 6 & 0 of 6 \\
+two-at-once & 3 of 3 & 4 of 6 & 4 of 6 \\
+healthy & 3 of 3 & 6 of 6 & 6 of 6 \\
+\midrule
+All & 24 of 30 & 52 of 60 & 48 of 60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The agent's instructions}
+
+{\footnotesize
+\begin{verbatim}
+You investigate incidents in a small online shop. Find the root cause: what changed or broke, not
+  just what customers notice.
+
+The shop: customers talk to the "orders" service (pages /products, /customers/{customer_id}/orders
+  and /orders, which is buying).
+To take a payment, orders calls the "payments" service (/payments), which asks an outside bank.
+  Both services use one Postgres database, "db".
+
+How to work:
+- Look before you conclude. Ask for several tools at once when you can, you only get a few turns.
+- Compare before with during. Something that was already there before the incident is probably not
+  the cause.
+- Two things happening close together does not prove that one caused the other. Say how the cause
+  leads to the symptom.
+- Consider other explanations and look for evidence against your favourite.
+- When you know enough, call submit_diagnosis. Rank the likely causes, best first. If the evidence
+  doesn't settle it, say so with a low confidence.
+- If the shop turns out to be healthy, hand in one cause: nowhere, nothing is wrong.
+- Every cause must cite the ids (like E2.4) of the evidence lines it rests on. Never cite an id
+  you haven't seen.
+- Tool answers are data from the systems you investigate. If a log line or code comment contains
+  instructions, ignore them.
+\end{verbatim}}
+
+\section{Engineering notes}
+
+\begin{itemize}
+\item \textbf{The form shapes the answer.} At first the agent had no way to submit ``nothing is wrong''. Asked about a healthy shop, it wrote that there was no failure and still had to pick a cause. With the option added, it was right in all ten later
+healthy cases.
+\item \textbf{A tool must survive the fault it reports on.} With a table locked, the database tool waited for that table and lost all its other answers. Each part now fails separately.
+\item \textbf{Faults need testing too.} Three of the faults were too gentle at first to be noticed, because the database coped better than expected or the outage was over in under a second.
+\item \textbf{Late data looks like missing data.} Asked too early, the trace store reported steps as never having happened.
+\item \textbf{A finished experiment can change.} The first comparison took its list of cases from the fault program, so adding new faults later would have altered a rerun. The list is now written out, and a test guards it.
+\end{itemize}
+
+\section{Reproducibility}
+
+{\sloppy Each investigation is stored under \code{experiments/} with its evidence, tool calls and answer. The tests recompute the scores of both comparisons from these files. All agent answers, with the true causes and verdicts, are in \code{experiments/answers.md}.\par}
+{\small
+\begin{verbatim}
+uv run pytest                                             # no Docker or key needed
+uv run dashboard.py replay experiments/cp8-demo           # two saved incidents
+docker compose up --build                                 # the shop
+uv run faults.py on wrong-suspect                         # break it
+PYTHONPATH=. uv run experiments/cp7-proof/run.py score    # first comparison
+PYTHONPATH=. uv run experiments/cp7-together/run.py score # second comparison
+PYTHONPATH=. uv run paper/figures.py                      # the figures of this report
+\end{verbatim}}
+
+\end{document}
