@@ -368,3 +368,14 @@ wrong" 3 out of 3 times once the form allowed it. The 9 cover 7 separate inciden
 **Decision:** keep Flash-Lite. The prompt was not tuned to the outage, so the weakness stays visible.
 
 **Next:** fix the false alarm, then the dashboard.
+
+## Fixing the false alarm (2026-12-23)
+
+**Cause:** 2 slow requests out of 18 made up "the slowest 5%". A share means little when few customers are asked.
+
+**Fix:** besides the share, at least 3 customers must be hurt (`HURT` in `detect.py`). Chosen by replaying the detector over two recordings
+(`experiments/cp6-alarm/compare.py`): with 1 or 2 the false alarm stays; with 3, 4 or 5 it is gone and all nine recorded faults are
+noticed as fast as before; with 6 a bad deploy takes twice as long and incidents break in two. The smallest that works wins.
+
+**Price:** on a quiet shop, failures take a few seconds longer to add up. Live: 7, 11 and 10 s (single tries; up to 8 s before).
+The value was picked on the evening that contains the false alarm, so only new healthy minutes can show that it holds.

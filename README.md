@@ -10,7 +10,7 @@ Same rule as local-llm and llm-serve: **change one thing, measure it, write down
 | 1 | Demo shop with simulated customers | Normal is 2 ms to look, 57 ms to buy, 0 errors in 18,000 requests; no slower at 400 requests/s |
 | 2 | Logs, metrics and traces | One purchase is 10 steps across 2 services; watching costs 25-29% more processor time and no measurable delay |
 | 3 | Three switchable faults | Each leaves its own fingerprint; a failing shop looks 10 times faster, so speed alone misleads |
-| 4 | Automatic incidents | Every fault noticed within 8 s; no false alarms in 11 healthy minutes, then 1 during checkpoint 5 |
+| 4 | Automatic incidents | Every fault noticed within about 11 s, after a fix for one false alarm |
 | 5 | AI investigator | Right cause in 7 of 9 investigations, usually within 10 s, on a free model; a harmless deployment fooled it twice |
 | 6-8 | Dashboard, evaluation, write-up | [planned](docs/plan.md) |
 

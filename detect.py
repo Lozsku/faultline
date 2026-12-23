@@ -19,6 +19,7 @@ WINDOW = 20          # seconds of history in each look
 FAILING = 0.05       # more than this share of requests failing is an incident
 SLOW = {'/products': 15, '/customers/{customer_id}/orders': 15, '/orders': 320}  # milliseconds for the slowest 5%: twice normal, plus 5
 ENOUGH = 5           # fewer requests than this say nothing
+HURT = 3             # and at least this many customers must be hit: with few customers, 5% can be one unlucky request
 CALM = 3             # this many looks without a symptom close the incident
 
 
@@ -60,14 +61,20 @@ def quantile(times, q):
         low, below = bucket, times[bucket]
 
 
-def symptoms(now, before):
+def slower(times, limit):
+    """How many requests took longer than the last bucket edge below limit (in milliseconds)?"""
+    return max(times.values(), default=0) - max((n for bucket, n in times.items() if bucket * 1000 <= limit), default=0)
+
+
+def symptoms(now, before, hurt=HURT):
     found = {}
-    for page, (_, failing, times) in compare(now, before).items():
+    for page, (n, failing, times) in compare(now, before).items():
         slowest = quantile(times, 0.95)
-        if failing > FAILING:
+        limit = SLOW.get(page, 1000)
+        if failing > FAILING and round(failing * n) >= hurt:
             found[f'{page} failing'] = f'{failing:.0%} of requests'
-        if slowest and slowest > SLOW.get(page, 1000):
-            found[f'{page} slow'] = f'slowest 5% take {slowest:.0f} ms or more, normally under {SLOW.get(page, 1000)}'
+        if slowest and slowest > limit and slower(times, limit) >= hurt:
+            found[f'{page} slow'] = f'slowest 5% take {slowest:.0f} ms or more, normally under {limit}'
     return found
 
 
