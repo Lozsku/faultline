@@ -22,9 +22,9 @@ ENOUGH = 5           # fewer requests than this say nothing
 CALM = 3             # this many looks without a symptom close the incident
 
 
-def snapshot(at):
+def snapshot(at, series=SERIES):
     """{(page, status, bucket, process): requests counted so far} at one moment."""
-    r = httpx.get(f'{PROMETHEUS}/api/v1/query', params={'query': SERIES, 'time': at}, timeout=5).json()
+    r = httpx.get(f'{PROMETHEUS}/api/v1/query', params={'query': series, 'time': at}, timeout=5).json()
     return {key(m['metric']): float(m['value'][1]) for m in r['data']['result']}
 
 

@@ -296,3 +296,30 @@ look calm.
 Now a rule that is already firing when a fault starts gets no credit.
 
 **Checkpoint 4 done.** Next: checkpoint 5, the AI investigator.
+
+## Checkpoint 5: The investigator (2026-12-23)
+
+**Question:** can an AI agent name the cause of an incident, with every claim linked to evidence?
+
+**What was built:** `investigate.py` gives a model an incident ("what customers notice") and six read-only tools (`tools.py`): the
+numbers of every page, the logs, the time of every step inside real requests, recent deployments with their code, the state of the
+database, and the state of the services. It has at most 8 turns, then must hand in ranked causes. Every line it sees has an id
+such as E2.4. A diagnosis that cites no evidence, or an id that doesn't exist, is sent back.
+
+**Keeping it honest:**
+- Nothing it can see names the fault. The way it reaches the database is read-only.
+- A harmless payments deployment is always in the history, so "something was deployed" is not proof.
+- The last case is a healthy shop: a colleague asks what is wrong, and nothing is.
+
+**The models:** both free. Gemini 3.5 Flash-Lite answers in seconds; Gemma 4 26B is slower but reportedly has a far higher daily limit.
+The larger free models were overloaded or timed out when tried. Both investigate the same incident at the same time.
+
+**Checks before measuring** (`checks/check_investigate.py`, with a scripted model, so free): 15 of 15 pass. The telling evidence is there
+for each fault, and the rules hold.
+
+**Predictions, written before running** (2 of each fault and 1 healthy shop, per model; right means the first cause names both
+the right place and the right kind):
+- **Flash-Lite:** 5 of 6 faults right, about 4 turns and 15 seconds each.
+- **Gemma:** 6 of 6 right, but about a minute and a half each.
+- **The slow database is the hardest:** no error anywhere, and the clue is something that isn't there.
+- **The healthy shop:** at least one model invents a problem.
