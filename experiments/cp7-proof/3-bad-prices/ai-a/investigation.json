@@ -1,0 +1,299 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798038883.9,
+ "symptoms": {
+  "/orders failing": "27% of requests"
+ },
+ "diagnosis": {
+  "fix": "Change the database column type for monetary amounts (such as total_cents) from standard integer to bigint to support larger values without overflowing.",
+  "causes": [
+   {
+    "kind": "bad data",
+    "where": "database",
+    "evidence": [
+     "E2.1",
+     "E5.4",
+     "E7.2"
+    ],
+    "confidence": 100,
+    "explanation": "When creating an order with a very large total amount in cents, the generated integer exceeds the PostgreSQL integer range (or column type limit), causing a NumericValueOutOfRange error which fails the /orders requests."
+   }
+  ]
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 0.9 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.4 requests/s, 0% failing, typical 62 ms, slowest 5% over 95 ms | during: 0.8 requests/s, 35% failing, typical 67 ms, slowest 5% over 152 ms",
+  "E1.3": "orders /products | before: 3.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.4 requests/s, 0% failing, typical 46 ms, slowest 5% over 92 ms | during: 0.5 requests/s, 0% failing, typical 62 ms, slowest 5% over 152 ms",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 7 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.NumericValueOutOfRange: integer out of range",
+  "E3.1": "payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.1": "orders: running, Up 5 minutes (healthy)",
+  "E4.2": "payments: running, Up About a minute (healthy)",
+  "E4.3": "db: running, Up About an hour (healthy)",
+  "E5.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.2 ms typical in 17 | during: 2.3 ms typical in 8, 0 with errors | trace 4812a97595a3ce4bd137881721608a",
+  "E5.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 0.8 ms typical in 17 | during: 1.0 ms typical in 8, 0 with errors | trace 4812a97595a3ce4bd137881721608a",
+  "E5.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 7 | during: 0.3 ms typical in 17, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 3 | during: 0.5 ms typical in 14, 5 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.5": "/orders > orders: POST | before: 51.1 ms typical in 3 | during: 58.0 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.6": "/orders > orders: POST /orders | before: 59.0 ms typical in 3 | during: 54.9 ms typical in 14, 5 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.7 ms typical in 3 | during: 0.7 ms typical in 14, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 3 | during: 0.6 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.0 ms typical in 3 | during: 0.8 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.10": "/orders > payments: POST /payments | before: 49.2 ms typical in 3 | during: 56.2 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 3 | during: 0.4 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77",
+  "E5.12": "/products > orders: GET /products | before: 2.1 ms typical in 40 | during: 2.3 ms typical in 38, 0 with errors | trace 6354a9c1162e4d022a3ac0c815391c88",
+  "E5.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 40 | during: 0.8 ms typical in 38, 0 with errors | trace 6354a9c1162e4d022a3ac0c815391c88",
+  "E6.1": "table order_lines, about 1030885 rows, indexes: btree (order_id)",
+  "E6.2": "table orders, about 1012623 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E6.3": "table payments, about 1010694 rows, indexes: btree (order_id)",
+  "E6.4": "table products, about 50 rows, indexes: btree (id)",
+  "E6.5": "connections: 1 active",
+  "E6.6": "connections: 20 idle",
+  "E6.7": "waiting for a lock: 0",
+  "E7.1": "orders 1.0.0 ERROR | before: 0 times, during: 7 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.NumericValueOutOfRange: integer out of range",
+  "E7.2": "orders 1.0.0 INFO | before: 19 times, during: 13 times | for example: order 1012622 paid, 1524100000 cents",
+  "E7.3": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1012606 declined, 1048 cents"
+ },
+ "looks": [
+  {
+   "at": 1798038905.1,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798038905.1,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 2
+  },
+  {
+   "at": 1798038905.1,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 3
+  },
+  {
+   "at": 1798038905.2,
+   "tool": "service_state",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798038907.6,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 5
+  },
+  {
+   "at": 1798038907.7,
+   "tool": "database_state",
+   "arguments": {},
+   "number": 6
+  },
+  {
+   "at": 1798038907.8,
+   "tool": "search_logs",
+   "arguments": {
+    "service": "orders"
+   },
+   "number": 7
+  }
+ ],
+ "started": 1798038904.0,
+ "turns": 3,
+ "tokens": 5756,
+ "seconds": 5.1,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 27% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_16786867373941964050"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3teVM3TGav/fBTGGXxBFAs/Dq1kN/8DwHIEFqzJL+EhEhpU2Kp0PiseJIzGxTjkkf1Q9qSEMaNOxkV9J2FN66kt8Kd67k3qpz7Tus7X+lU7r1U8J5u+5Du06ChhcZCybOV6ZiLcDaWbLGVLRHcjut/mtIEuZJ7UQqkYbbU88YuC+AdlIiZIhnqwP4n0Vd6GHLRJ0wTqze1/pMpK1w=="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_16786867373941960907"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_16786867373941961860"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_16786867373941962813"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_16786867373941964050",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 0.9 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.4 requests/s, 0% failing, typical 62 ms, slowest 5% over 95 ms | during: 0.8 requests/s, 35% failing, typical 67 ms, slowest 5% over 152 ms\nE1.3  orders /products | before: 3.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.4 requests/s, 0% failing, typical 46 ms, slowest 5% over 92 ms | during: 0.5 requests/s, 0% failing, typical 62 ms, slowest 5% over 152 ms"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_16786867373941960907",
+      "response": {
+       "result": "E2.1  orders 1.0.0 ERROR | before: 0 times, during: 7 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.NumericValueOutOfRange: integer out of range"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_16786867373941961860",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_16786867373941962813",
+      "response": {
+       "result": "E4.1  orders: running, Up 5 minutes (healthy)\nE4.2  payments: running, Up About a minute (healthy)\nE4.3  db: running, Up About an hour (healthy)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_17795815435376877130"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3vV/P3Vnv9S33phJArNlKoJIrvi7XoN/B5dZPKSk0SMKoXqqyE4mdMeFimC+XQKFjez+lAV9CwW+NzRMdv9C4VSdXlFJan4uFotQuX9hUfi9D9Wnu8kXZ820Z+fzqSLLwksVYHmoW7YvMLT93UtMzDyNG0a8DvQXN+SGYumbu87EXj2/WJhO0dkqotSolcZRaPlM+elXBiIODHSeQ=="
+    },
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_17795815435376876141"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "orders"
+      },
+      "id": "call_17795815435376875152"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_17795815435376877130",
+      "response": {
+       "result": "E5.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.2 ms typical in 17 | during: 2.3 ms typical in 8, 0 with errors | trace 4812a97595a3ce4bd137881721608a\nE5.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 0.8 ms typical in 17 | during: 1.0 ms typical in 8, 0 with errors | trace 4812a97595a3ce4bd137881721608a\nE5.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 7 | during: 0.3 ms typical in 17, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 3 | during: 0.5 ms typical in 14, 5 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.5  /orders > orders: POST | before: 51.1 ms typical in 3 | during: 58.0 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.6  /orders > orders: POST /orders | before: 59.0 ms typical in 3 | during: 54.9 ms typical in 14, 5 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.7 ms typical in 3 | during: 0.7 ms typical in 14, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 3 | during: 0.6 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.0 ms typical in 3 | during: 0.8 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.10  /orders > payments: POST /payments | before: 49.2 ms typical in 3 | during: 56.2 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 3 | during: 0.4 ms typical in 9, 0 with errors | trace 81bf14570fb58a0ec1862e75ba84ae77\nE5.12  /products > orders: GET /products | before: 2.1 ms typical in 40 | during: 2.3 ms typical in 38, 0 with errors | trace 6354a9c1162e4d022a3ac0c815391c88\nE5.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 40 | during: 0.8 ms typical in 38, 0 with errors | trace 6354a9c1162e4d022a3ac0c815391c88"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_17795815435376876141",
+      "response": {
+       "result": "E6.1  table order_lines, about 1030885 rows, indexes: btree (order_id)\nE6.2  table orders, about 1012623 rows, indexes: btree (id); btree (customer_id, created_at DESC)\nE6.3  table payments, about 1010694 rows, indexes: btree (order_id)\nE6.4  table products, about 50 rows, indexes: btree (id)\nE6.5  connections: 1 active\nE6.6  connections: 20 idle\nE6.7  waiting for a lock: 0"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_17795815435376875152",
+      "response": {
+       "result": "E7.1  orders 1.0.0 ERROR | before: 0 times, during: 7 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.NumericValueOutOfRange: integer out of range\nE7.2  orders 1.0.0 INFO | before: 19 times, during: 13 times | for example: order 1012622 paid, 1524100000 cents\nE7.3  orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1012606 declined, 1048 cents"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "fix": "Change the database column type for monetary amounts (such as total_cents) from standard integer to bigint to support larger values without overflowing.",
+       "causes": [
+        {
+         "kind": "bad data",
+         "where": "database",
+         "evidence": [
+          "E2.1",
+          "E5.4",
+          "E7.2"
+         ],
+         "confidence": 100,
+         "explanation": "When creating an order with a very large total amount in cents, the generated integer exceeds the PostgreSQL integer range (or column type limit), causing a NumericValueOutOfRange error which fails the /orders requests."
+        }
+       ]
+      },
+      "id": "call_14541199826980835377"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3s5a+cdojUMznqvhiKmWnX3eWtxR3XYSIa21ZXkD7PZyZAPmyLyurWgbIq3Z+axXadmqRkoHvOa8XjASz6/NcNVX2WVXoi/rp/+tLLISUc/cjohPP9w4Stp6uAx67+2COF9IYMLe9L6mCLYFKeYnKi31UXIA/fc3+zNCJYILhwX5G73PBeQwTc3ikmFpYWaeSvUADG+FvDTGMsWlg=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_14541199826980835377",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

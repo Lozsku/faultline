@@ -1,0 +1,53 @@
+{
+ "symptoms": {
+  "/customers/{customer_id}/orders slow": "slowest 5% take 41 ms or more, normally under 15"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.4 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.2 requests/s, 0% failing, typical 28 ms, slowest 5% over 48 ms",
+  "E1.2": "orders /orders | before: 0.8 requests/s, 0% failing, typical 63 ms, slowest 5% over 115 ms | during: 0.9 requests/s, 0% failing, typical 65 ms, slowest 5% over 99 ms",
+  "E1.3": "orders /products | before: 3.2 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 54 ms, slowest 5% over 93 ms | during: 0.7 requests/s, 0% failing, typical 60 ms, slowest 5% over 115 ms",
+  "E2.1": "payments 1.0.0 INFO | before: 37 times, during: 20 times | for example: order 1010995: bank said paid",
+  "E2.2": "orders 1.0.0 INFO | before: 37 times, during: 19 times | for example: order 1010994 paid, 29441 cents",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.2 ms typical in 15 | during: 24.6 ms typical in 10, 0 with errors | trace 53d761ab2a9ebdb78e52367e457450be",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.0 ms typical in 15 | during: 23.0 ms typical in 10, 0 with errors | trace 53d761ab2a9ebdb78e52367e457450be",
+  "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 24 | during: 0.4 ms typical in 23, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 9 | during: 0.4 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.5": "/orders > orders: POST | before: 52.0 ms typical in 9 | during: 52.5 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.6": "/orders > orders: POST /orders | before: 58.8 ms typical in 9 | during: 58.4 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 1.0 ms typical in 9 | during: 0.8 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 9 | during: 0.7 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.5 ms typical in 9 | during: 1.1 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.10": "/orders > payments: POST /payments | before: 51.4 ms typical in 9 | during: 50.6 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 9 | during: 0.3 ms typical in 11, 0 with errors | trace 217861040dcaeadcd9b3248c295284fa",
+  "E3.12": "/products > orders: GET /products | before: 2.1 ms typical in 36 | during: 1.9 ms typical in 39, 0 with errors | trace ccd4018297547418b76c3e05d6510edc",
+  "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 36 | during: 0.6 ms typical in 39, 0 with errors | trace ccd4018297547418b76c3e05d6510edc",
+  "E4.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E5.1": "table order_lines, about 1026809 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1010995 rows, indexes: btree (id)",
+  "E5.3": "table payments, about 1009293 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up 3 minutes (healthy)",
+  "E6.2": "payments: running, Up 5 minutes (healthy)",
+  "E6.3": "db: running, Up 27 minutes (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "database",
+    "kind": "missing index",
+    "confidence": 85,
+    "explanation": "A query looks up orders by customer_id, which has no index.",
+    "evidence": [
+     "E3.2",
+     "E5.2"
+    ]
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 0.8
+}

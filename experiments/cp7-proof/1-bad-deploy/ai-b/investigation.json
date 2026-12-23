@@ -1,0 +1,206 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798036479.9,
+ "symptoms": {
+  "/orders failing": "14% of requests"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "explanation": "A recent deployment of orders version 1.1.0 introduced a bulk discount calculation that assumes BULK_DISCOUNT contains an entry for every possible quantity (e.g. quantities greater than 2). When customers order more than 2 items of the same product, BULK_DISCOUNT[line.quantity] raises a KeyError, causing orders to fail.",
+    "where": "orders",
+    "evidence": [
+     "E2.1",
+     "E3.2"
+    ],
+    "kind": "code change",
+    "confidence": 100
+   }
+  ],
+  "fix": "Roll back orders to version 1.0.0 or update BULK_DISCOUNT to handle quantities greater than 2 (e.g., using a .get() with a default value)."
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.8 requests/s, 0% failing, typical 68 ms, slowest 5% over 160 ms | during: 0.9 requests/s, 48% failing, typical 60 ms, slowest 5% over 160 ms",
+  "E1.3": "orders /products | before: 3.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 62 ms, slowest 5% over 111 ms | during: 0.4 requests/s, 0% failing, typical 55 ms, slowest 5% over 175 ms",
+  "E2.1": "orders 1.1.0 ERROR | before: 0 times, during: 10 times | for example: Exception in ASGI application | File \"/app/shop/orders.py\", line 61, in <genexpr> / total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines) / KeyError: 3",
+  "E2.2": "payments 1.0.0 INFO | before: 37 times, during: 12 times | for example: order 1010850: bank said paid",
+  "E2.3": "orders 1.1.0 INFO | before: 0 times, during: 12 times | for example: order 1010850 paid, 5916 cents",
+  "E2.4": "orders 1.0.0 INFO | before: 37 times, during: 0 times | for example: order 1010835 paid, 19995 cents",
+  "E2.5": "payments 1.0.0 INFO | before: 3 times, during: 0 times | for example: order 1010823: bank said declined",
+  "E2.6": "orders 1.0.0 INFO | before: 3 times, during: 0 times | for example: order 1010823 declined, 45415 cents",
+  "E3.1": "payments 1.0.0 deployed 4.1 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E3.2": "orders 1.1.0 deployed 0.1 minutes before the incident was noticed. Code change:\n--- shop/orders.py\n+++ shop/orders.py\n@@ -10,3 +10,4 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n+BULK_DISCOUNT = {1: 0, 2: 5}  # percent off when buying several of the same thing\n PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')\n@@ -59,3 +60,3 @@\n             raise HTTPException(404, 'no such product')\n-        total = sum(prices[line.product_id] * line.quantity for line in order.lines)\n+        total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines)\n         order_id = (await (await db.execute(",
+  "E4.1": "orders: running, Up 30 seconds (healthy)",
+  "E4.2": "payments: running, Up About a minute (healthy)",
+  "E4.3": "db: running, Up 24 minutes (healthy)"
+ },
+ "looks": [
+  {
+   "at": 1798036501.3,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798036501.4,
+   "tool": "search_logs",
+   "arguments": {},
+   "number": 2
+  },
+  {
+   "at": 1798036501.4,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 3
+  },
+  {
+   "at": 1798036503.8,
+   "tool": "service_state",
+   "arguments": {},
+   "number": 4
+  }
+ ],
+ "started": 1798036500.1,
+ "turns": 3,
+ "tokens": 5135,
+ "seconds": 9.6,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 14% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_5778084196993290864"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3vP+itva64h1XjKYgNzXFohN1yJfPVFFEvYUcnvFmk5MhcrXIRSw4ne5SAFMi5fOtvVWewuAdoVtBARg9J34oI3dA6YAXn/+Ql8hzYNIQA2mCtnxblb5/25PLEX3c5G201l6NKpI0CkgNTku75RdCgobi90bU0jKTVSGUiQYtZgs882JzukYEDWbubWjgdAti3By6sZjQiyNHr2OhY="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {},
+      "id": "call_5778084196993291529"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_5778084196993292194"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_5778084196993290864",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.8 requests/s, 0% failing, typical 68 ms, slowest 5% over 160 ms | during: 0.9 requests/s, 48% failing, typical 60 ms, slowest 5% over 160 ms\nE1.3  orders /products | before: 3.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.8 requests/s, 0% failing, typical 62 ms, slowest 5% over 111 ms | during: 0.4 requests/s, 0% failing, typical 55 ms, slowest 5% over 175 ms"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_5778084196993291529",
+      "response": {
+       "result": "E2.1  orders 1.1.0 ERROR | before: 0 times, during: 10 times | for example: Exception in ASGI application | File \"/app/shop/orders.py\", line 61, in <genexpr> / total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines) / KeyError: 3\nE2.2  payments 1.0.0 INFO | before: 37 times, during: 12 times | for example: order 1010850: bank said paid\nE2.3  orders 1.1.0 INFO | before: 0 times, during: 12 times | for example: order 1010850 paid, 5916 cents\nE2.4  orders 1.0.0 INFO | before: 37 times, during: 0 times | for example: order 1010835 paid, 19995 cents\nE2.5  payments 1.0.0 INFO | before: 3 times, during: 0 times | for example: order 1010823: bank said declined\nE2.6  orders 1.0.0 INFO | before: 3 times, during: 0 times | for example: order 1010823 declined, 45415 cents"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_5778084196993292194",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 4.1 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\nE3.2  orders 1.1.0 deployed 0.1 minutes before the incident was noticed. Code change:\n--- shop/orders.py\n+++ shop/orders.py\n@@ -10,3 +10,4 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n+BULK_DISCOUNT = {1: 0, 2: 5}  # percent off when buying several of the same thing\n PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')\n@@ -59,3 +60,3 @@\n             raise HTTPException(404, 'no such product')\n-        total = sum(prices[line.product_id] * line.quantity for line in order.lines)\n+        total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines)\n         order_id = (await (await db.execute("
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_11660034014312999245"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3uoX5EHKYr8IVU3CQ7F2dcIt54DF48eHeTZxeutvmIwKh9pCLG6wKrteXFCMuVeKPBp6y9LgaiAV0Yuf9qSdfNUJhUE8+xZnmWZ4KtQYC8eWH+WQuVKNcLVFWDukdydokqMEnlRtFJJegzX3gC1t/XhOQ/t5EKEhoMJQwOU8yarYfUbhnErqDbd/9/8bxa/x+rPwBpHPS1pDMSq/ig="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_11660034014312999245",
+      "response": {
+       "result": "E4.1  orders: running, Up 30 seconds (healthy)\nE4.2  payments: running, Up About a minute (healthy)\nE4.3  db: running, Up 24 minutes (healthy)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "causes": [
+        {
+         "explanation": "A recent deployment of orders version 1.1.0 introduced a bulk discount calculation that assumes BULK_DISCOUNT contains an entry for every possible quantity (e.g. quantities greater than 2). When customers order more than 2 items of the same product, BULK_DISCOUNT[line.quantity] raises a KeyError, causing orders to fail.",
+         "where": "orders",
+         "evidence": [
+          "E2.1",
+          "E3.2"
+         ],
+         "kind": "code change",
+         "confidence": 100
+        }
+       ],
+       "fix": "Roll back orders to version 1.0.0 or update BULK_DISCOUNT to handle quantities greater than 2 (e.g., using a .get() with a default value)."
+      },
+      "id": "call_8326062638425453124"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3suH+e295T2llSRPj+qmfbSQOc0Ydez1iWcFHXwpAq2MxI+yxg+Uw82AXUTqYQrUjsY5qqu79Lpb5fHuZ6Yvc28+QGa0cP9YGHVNA/Qecl8Vszn7sjQZLHuL0y12ugCiqX6TEQigildEfPc0Kv5sHHWfIU0GMnyijYJdJgSNCcLHs8RnNOVXwAbMBY7SmmYbPPnYgdDN4BFX6bdBXg="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_8326062638425453124",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

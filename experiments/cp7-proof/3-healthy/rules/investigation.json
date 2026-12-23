@@ -1,0 +1,40 @@
+{
+ "symptoms": {
+  "a colleague": "asks what is wrong with the shop, no alarm has gone off"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 66 ms, slowest 5% over 192 ms | during: almost no requests",
+  "E1.3": "orders /products | before: 2.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 2.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.7 requests/s, 0% failing, typical 53 ms, slowest 5% over 130 ms | during: almost no requests",
+  "E2.1": "payments 1.0.0 INFO | before: 30 times, during: 3 times | for example: order 1012750: bank said paid",
+  "E2.2": "orders 1.0.0 INFO | before: 30 times, during: 3 times | for example: order 1012750 paid, 6754 cents",
+  "E2.3": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1012712: bank said declined",
+  "E2.4": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1012712 declined, 27523 cents",
+  "E3.1": "no requests from the incident are recorded yet: they arrive about 12 seconds late",
+  "E4.1": "payments 1.0.0 deployed 5.1 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E5.1": "table order_lines, about 1031204 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1012751 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1010797 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up 8 minutes (healthy)",
+  "E6.2": "payments: running, Up 4 minutes (healthy)",
+  "E6.3": "db: running, Up About an hour (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "nowhere",
+    "kind": "nothing is wrong",
+    "confidence": 60,
+    "explanation": "No rule fits.",
+    "evidence": []
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 0.6
+}

@@ -464,3 +464,46 @@ same moment: 30 answers from the rules, 60 from the AI.
 - **AI:** 75% on known faults, 55% on harder ones. It wins only bad-prices, and only sometimes.
 - **Two at once:** the AI finds both in about half of the tries.
 - **Overall the rules win.** At least 10 of the AI's answers are wrong while it is 80% sure or more.
+
+### Results
+
+![Every answer](docs/media/cp7-proof.png)
+
+| | Rules | AI, scored by label (as planned) | AI, after reading its explanations |
+|---|---|---|---|
+| Three known faults | 9 of 9 | 18 of 18 | 18 of 18 |
+| Six harder faults | 12 of 18 | 28 of 36 | 24 of 36 |
+| Healthy shop | 3 of 3 | 6 of 6 | 6 of 6 |
+| **All** | **24 of 30 (80%)** | 52 of 60 (87%) | **48 of 60 (80%)** |
+| Wrong while at least 80% sure | 0 | 7 | 11 |
+| Time per incident | 1 to 4 s | 4 to 53 s | |
+
+**Why the AI's score changed:** I read all 60 answers. Six did not mean what their label said (`hand.json` has each reason). Five said "bad
+data" for bad-prices, but none noticed the prices: they wanted a bigger database column, which would let customers be charged 100,000 times
+too much. One blamed payments for the blocked table but explained the lock correctly, so it gained a point.
+
+| Prediction | Result | Right? |
+|---|---|---|
+| Rules: known faults all right, harder ones about 14 of 18 | 9 of 9, and 12 of 18: always wrong on restarting, not sometimes | Partly |
+| AI: 75% on known faults, 55% on harder ones | 100% and 67% | No, better |
+| AI wins only bad-prices | By label yes. In truth it won only restarting | No |
+| Two at once: about half | 4 of 6 | Roughly |
+| The rules win overall | A tie | No |
+| At least 10 wrong answers at 80% sure or more | 7 by label, 11 by hand | Yes, after reading |
+
+**What I learned**
+- **A right label can hide a wrong reason.** Scoring by label alone would have made the AI the winner.
+- **The rules know what they don't know.** They were sure 24 times and right 24 times. Every one of their 6 misses came with 40% or less.
+- **They fail in different places.** The rules look at one moment, so they never see a service that keeps restarting; the AI read it from the
+  logs 6 out of 6 times. The AI overlooked locks and a second fault, which the rules never did.
+- **So let them work together:** rules first, the AI only when they are unsure. On these results that gives 27 of 30 and asks the AI 6 times
+  instead of 30. I thought of it after seeing the results, so it needs fresh incidents to prove it.
+
+**What I can't explain:** the AI solved the payment outage 6 of 6 times, after 3 of 6 before, with the same decoy in view. Together 9 of 12.
+
+**Limits**
+- 30 incidents, three of each. Two AI tries on the same incident are not independent. A few points either way mean nothing.
+- One free model and one small shop. I built the faults, wrote the rules and judged the answers.
+- Nobody but me has checked the judgement. The answers are all in `experiments/cp7-proof`.
+
+**Next:** prove "rules first" on fresh incidents, then the write-up.

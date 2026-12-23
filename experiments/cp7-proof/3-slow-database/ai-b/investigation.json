@@ -1,0 +1,243 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798039170.2,
+ "symptoms": {
+  "/customers/{customer_id}/orders slow": "slowest 5% take 39 ms or more, normally under 15"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "explanation": "The query `SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20` became slow because the table `orders` has over a million rows and lacks an index on `customer_id`, causing a sequential scan for customer order lookups.",
+    "where": "database",
+    "kind": "missing index",
+    "evidence": [
+     "E4.2",
+     "E5.2"
+    ],
+    "confidence": 90
+   }
+  ],
+  "fix": "Add an index on the orders table for customer_id: CREATE INDEX idx_orders_customer_id ON orders (customer_id);"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 0.8 requests/s, 0% failing, typical 32 ms, slowest 5% over 48 ms",
+  "E1.2": "orders /orders | before: 0.6 requests/s, 0% failing, typical 70 ms, slowest 5% over 217 ms | during: 0.8 requests/s, 0% failing, typical 60 ms, slowest 5% over 167 ms",
+  "E1.3": "orders /products | before: 2.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.6 requests/s, 0% failing, typical 65 ms, slowest 5% over 185 ms | during: 1.1 requests/s, 0% failing, typical 56 ms, slowest 5% over 180 ms",
+  "E2.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E3.1": "nothing found",
+  "E4.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.6 ms typical in 24 | during: 25.9 ms typical in 11, 0 with errors | trace 7f75b45036ede1e1946ff6d3e26ed781",
+  "E4.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.0 ms typical in 24 | during: 24.8 ms typical in 11, 0 with errors | trace 7f75b45036ede1e1946ff6d3e26ed781",
+  "E4.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.2 ms typical in 26 | during: 0.2 ms typical in 30, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 8 | during: 0.3 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.5": "/orders > orders: POST | before: 63.8 ms typical in 8 | during: 54.0 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.6": "/orders > orders: POST /orders | before: 71.8 ms typical in 8 | during: 56.6 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.8 ms typical in 8 | during: 0.4 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 8 | during: 0.5 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.0 ms typical in 8 | during: 0.4 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.10": "/orders > payments: POST /payments | before: 61.5 ms typical in 8 | during: 53.4 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 8 | during: 0.2 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d",
+  "E4.12": "/products > orders: GET /products | before: 2.1 ms typical in 28 | during: 2.0 ms typical in 38, 0 with errors | trace 7a830e98ef735d5e1ae9e6b1bd9d5fcb",
+  "E4.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 28 | during: 0.6 ms typical in 38, 0 with errors | trace 7a830e98ef735d5e1ae9e6b1bd9d5fcb",
+  "E5.1": "table order_lines, about 1031390 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1012825 rows, indexes: btree (id)",
+  "E5.3": "table payments, about 1010873 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0"
+ },
+ "looks": [
+  {
+   "at": 1798039192.9,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798039192.9,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 2
+  },
+  {
+   "at": 1798039192.9,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 3
+  },
+  {
+   "at": 1798039193.4,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798039194.7,
+   "tool": "database_state",
+   "arguments": {},
+   "number": 5
+  }
+ ],
+ "started": 1798039190.3,
+ "turns": 3,
+ "tokens": 6421,
+ "seconds": 11.5,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /customers/{customer_id}/orders slow: slowest 5% take 39 ms or more, normally under 15"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_2880362579055547408"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3torf8UYj6WWJu2dUAsahcdzlmzvMyu0LCrfLg8hBeqvaCNBqDMo87H3pktURxZqUMidfBEhiQC+bdjnxPK6srQK68Yrz9an9lNA+87zbHiSvV63P2JmlG442duVk3GmsFmj6ZpZGrIBHlNjIlMS/bxxfo2Bnh3A4Fv4c6P19fbpfbaSTwwbTP7lOLmiVQVwgbCa3zKc1IlweLE8mQ="
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_2880362579055549259"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_2880362579055547014"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_2880362579055548865"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_2880362579055547408",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 0.8 requests/s, 0% failing, typical 32 ms, slowest 5% over 48 ms\nE1.2  orders /orders | before: 0.6 requests/s, 0% failing, typical 70 ms, slowest 5% over 217 ms | during: 0.8 requests/s, 0% failing, typical 60 ms, slowest 5% over 167 ms\nE1.3  orders /products | before: 2.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.6 requests/s, 0% failing, typical 65 ms, slowest 5% over 185 ms | during: 1.1 requests/s, 0% failing, typical 56 ms, slowest 5% over 180 ms"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_2880362579055549259",
+      "response": {
+       "result": "E2.1  payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_2880362579055547014",
+      "response": {
+       "result": "E3.1  nothing found"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_2880362579055548865",
+      "response": {
+       "result": "E4.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.6 ms typical in 24 | during: 25.9 ms typical in 11, 0 with errors | trace 7f75b45036ede1e1946ff6d3e26ed781\nE4.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.0 ms typical in 24 | during: 24.8 ms typical in 11, 0 with errors | trace 7f75b45036ede1e1946ff6d3e26ed781\nE4.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.2 ms typical in 26 | during: 0.2 ms typical in 30, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 8 | during: 0.3 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.5  /orders > orders: POST | before: 63.8 ms typical in 8 | during: 54.0 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.6  /orders > orders: POST /orders | before: 71.8 ms typical in 8 | during: 56.6 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.8 ms typical in 8 | during: 0.4 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 8 | during: 0.5 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.0 ms typical in 8 | during: 0.4 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.10  /orders > payments: POST /payments | before: 61.5 ms typical in 8 | during: 53.4 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 8 | during: 0.2 ms typical in 11, 0 with errors | trace d045e63f89d7195c8e83966cbceb513d\nE4.12  /products > orders: GET /products | before: 2.1 ms typical in 28 | during: 2.0 ms typical in 38, 0 with errors | trace 7a830e98ef735d5e1ae9e6b1bd9d5fcb\nE4.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 28 | during: 0.6 ms typical in 38, 0 with errors | trace 7a830e98ef735d5e1ae9e6b1bd9d5fcb"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_17746701665713865898"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3tGFmX3/ktxeIfAd/fIs20iFi2dTJFWFgoAfqzrtoD6b7lITgaK8I4dqIeApdyiTUABMMVuU43WlYtY1Xn/Gw+MWq5AFlbRuMKCJvJOWY/y6dKzAQQB78nXJQm3trRaqbbKEnGhFfDE06hi0MU24CjzH7eHKlJDOMr9J2bIenIZWNC+IV0z/7/Yc1Kk3R5Wm8fgDOuvPOheQQmUfQM="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_17746701665713865898",
+      "response": {
+       "result": "E5.1  table order_lines, about 1031390 rows, indexes: btree (order_id)\nE5.2  table orders, about 1012825 rows, indexes: btree (id)\nE5.3  table payments, about 1010873 rows, indexes: btree (order_id)\nE5.4  table products, about 50 rows, indexes: btree (id)\nE5.5  connections: 1 active\nE5.6  connections: 20 idle\nE5.7  waiting for a lock: 0"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "causes": [
+        {
+         "explanation": "The query `SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20` became slow because the table `orders` has over a million rows and lacks an index on `customer_id`, causing a sequential scan for customer order lookups.",
+         "where": "database",
+         "kind": "missing index",
+         "evidence": [
+          "E4.2",
+          "E5.2"
+         ],
+         "confidence": 90
+        }
+       ],
+       "fix": "Add an index on the orders table for customer_id: CREATE INDEX idx_orders_customer_id ON orders (customer_id);"
+      },
+      "id": "call_2568321107146626520"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3s7ECX3NlM0OWBTqPenN1XIQFpjBNChPrUbw5/OMYFUEnuu95sJD8XMz4QdfiLPbQmbTNhf8YrakWJLY4YW1KXMyx+LqnrFL6MIVFV9o0av2l+B+IKV28GBio//NxyR7r8XcSi5pxmuK+P0cy0+NyOec2yWEH6GdNIJHutgJmNUIvhsqFHp6p3qIqKLFfIrjBLLy9JRAv2NneTM6L0="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_2568321107146626520",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

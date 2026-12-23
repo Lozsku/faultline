@@ -120,6 +120,23 @@ def results():
     return rows
 
 
+def by_hand(rows):
+    """The same rows, corrected where reading the explanation showed that the label misleads (hand.json)."""
+    hand = json.loads((HERE / 'hand.json').read_text())
+    return [(case, number, who, hand.get(f'{number}-{case}/{who}', [ok])[0], *rest) for case, number, who, ok, *rest in rows]
+
+
+def together(rows):
+    """What if the AI is only asked when the rules are unsure? Thought of after seeing the results, so a hope and not a proof."""
+    points, asked = 0, 0
+    for case, number, who, ok, _, confidence, _ in rows:
+        if who == 'rules':
+            ai = [r[3] for r in rows if r[:2] == (case, number) and r[2] != 'rules']
+            asked += confidence < 50
+            points += sum(ai) / len(ai) if confidence < 50 else ok
+    return points, asked
+
+
 def score():
     rows = results()
     for case in CASES:
@@ -127,12 +144,22 @@ def score():
         for _, number, who, ok, causes, confidence, seconds in (r for r in rows if r[0] == case):
             print(f"  {number} {who:6} {'RIGHT' if ok else 'wrong'}  {confidence:3}%  {seconds:5} s  {' | '.join(causes)}")
     print()
+    for name, table in (('BY LABEL, as planned', rows), ('AFTER READING THE EXPLANATIONS', by_hand(rows))):
+        print(name)
+        summary(table)
+
+
+def summary(rows):
     for title, cases in (('known faults', KNOWN), ('harder faults', [c for c in CASES if c not in (*KNOWN, 'healthy')]), ('healthy', ['healthy']), ('all', CASES)):
         for who in ('rules', 'ai'):
             oks = [r[3] for r in rows if r[0] in cases and r[2].startswith(who)]
             print(f'{title:14}{who:6}{sum(oks):3} of {len(oks)}')
     sure = [r for r in rows if r[2] != 'rules' and r[5] >= 80]
     print(f"AI at least 80% sure: {len(sure)} times, of which wrong {sum(not r[3] for r in sure)}")
+    unsure = [r for r in rows if r[2] == 'rules' and r[5] < 50]
+    print(f"Rules at least 50% sure: {len(rows) // 3 - len(unsure)} times, of which wrong {sum(not r[3] for r in rows if r[2] == 'rules' and r[5] >= 50)}")
+    points, asked = together(rows)
+    print(f'Rules first, the AI only when they are unsure: {points:g} of {len(rows) // 3}, the AI is asked {asked} times\n')
 
 
 if __name__ == '__main__':

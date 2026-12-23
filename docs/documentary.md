@@ -99,3 +99,19 @@ from chapter 4 learned to wait for three hurt customers.
 **Numbers for the screen.** 41 to 46 seconds from broken to explained · 2 of 3 right · 3 of 3 understood · 0 buttons that change anything.
 
 **Visuals.** `cp6-dashboard.mp4` · `experiments/cp6-dashboard/*-full.png`
+
+## Chapter 7: Man-made rules against the machine
+
+**The hook.** A page of if-then against a modern AI. Same evidence, thirty disasters.
+
+**What happened.** The AI wins, 87 to 80. Then somebody reads its reasons. Five times it had ticked the right box, "bad data", without
+noticing that everything in the shop cost 100,000 times too much. It wanted to make room for the bigger numbers. After reading: 80 to 80.
+
+**The surprise.** The rules know what they don't know. Every time they were sure, they were right: 24 out of 24. The AI was sure 58 times,
+and wrong in 11 of them.
+
+**Behind the scenes.** One customer "paid 556900000 cents". The line was in front of the AI. Nobody blinked.
+
+**Numbers for the screen.** 30 incidents · 9 faults · 87% became 80% · 24 of 24 · one customer, 5.6 million.
+
+**Visuals.** `cp7-proof.mp4` · `cp7-proof.png`

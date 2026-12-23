@@ -1,0 +1,9 @@
+{
+ "why": "Written after reading all 60 AI answers. The automatic score only compares labels. Here an answer changes only when its explanation clearly says something else than its label.",
+ "1-bad-prices/ai-a": [false, "Says totals outgrow the column and wants a bigger one. Never notices that the prices are wrong; the fix would let customers be charged 100,000 times too much."],
+ "1-bad-prices/ai-b": [false, "The same."],
+ "2-bad-prices/ai-b": [false, "The same."],
+ "3-bad-prices/ai-a": [false, "The same."],
+ "3-bad-prices/ai-b": [false, "Says the order numbers ran out. They did not."],
+ "2-blocked-table/ai-b": [true, "Says payments instead of the database, but explains the lock correctly and wants it resolved."]
+}

@@ -1,0 +1,71 @@
+{
+ "symptoms": {
+  "/customers/{customer_id}/orders slow": "slowest 5% take 38 ms or more, normally under 15",
+  "/orders failing": "14% of requests"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.2 requests/s, 0% failing, typical 30 ms, slowest 5% over 48 ms",
+  "E1.2": "orders /orders | before: 1.0 requests/s, 0% failing, typical 69 ms, slowest 5% over 169 ms | during: 0.7 requests/s, 84% failing, too few successes to time",
+  "E1.3": "orders /products | before: 3.3 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.7 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.9 requests/s, 0% failing, typical 55 ms, slowest 5% over 100 ms | during: 0.2 requests/s, 0% failing, typical 62 ms, slowest 5% over 96 ms",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 17 times | for example: order 1012476: payments did not answer: ConnectError('[Errno -2] Name or service not known')",
+  "E2.2": "orders 1.0.0 INFO | before: 0 times, during: 17 times | for example: order 1012476 failed, 8898 cents",
+  "E2.3": "payments 1.0.0 INFO | before: 42 times, during: 3 times | for example: order 1012459: bank said paid",
+  "E2.4": "orders 1.0.0 INFO | before: 42 times, during: 3 times | for example: order 1012459 paid, 3377 cents",
+  "E2.5": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Finished server process [1]",
+  "E2.6": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Shutting down",
+  "E2.7": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Waiting for application shutdown.",
+  "E2.8": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Application shutdown complete.",
+  "E2.9": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1012441: bank said declined",
+  "E2.10": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1012441 declined, 25194 cents",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.4 ms typical in 14 | during: 26.9 ms typical in 12, 0 with errors | trace ce640b92409dee54fe6a454dfeeee",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.1 ms typical in 14 | during: 25.8 ms typical in 12, 0 with errors | trace ce640b92409dee54fe6a454dfeeee",
+  "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.4 ms typical in 29 | during: 0.2 ms typical in 28, 0 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 10 | during: 0.4 ms typical in 12, 0 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.5": "/orders > orders: POST | before: 63.3 ms typical in 10 | during: 3.7 ms typical in 12, 9 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.6": "/orders > orders: POST /orders | before: 72.9 ms typical in 10 | during: 8.5 ms typical in 12, 9 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 1.1 ms typical in 10 | during: 0.6 ms typical in 12, 0 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.9 ms typical in 10 | during: 0.5 ms typical in 12, 0 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.2 ms typical in 10 | during: 0.7 ms typical in 3, 0 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.10": "/orders > payments: POST /payments | before: 60.7 ms typical in 10 | during: 55.9 ms typical in 3, 0 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 10 | during: 0.2 ms typical in 3, 0 with errors | trace 143d6b9a30da42f891381ec0f7af0a5b",
+  "E3.12": "/products > orders: GET /products | before: 2.3 ms typical in 36 | during: 2.0 ms typical in 36, 0 with errors | trace f3f10d8490ec770f04a138c1c8da426c",
+  "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.8 ms typical in 36 | during: 0.7 ms typical in 36, 0 with errors | trace f3f10d8490ec770f04a138c1c8da426c",
+  "E4.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E5.1": "table order_lines, about 1030530 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1012477 rows, indexes: btree (id)",
+  "E5.3": "table payments, about 1010587 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 10 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up About a minute (healthy)",
+  "E6.2": "payments: exited, Exited (0) 25 seconds ago",
+  "E6.3": "db: running, Up About an hour (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "payments",
+    "kind": "service down",
+    "confidence": 95,
+    "explanation": "payments is not running.",
+    "evidence": [
+     "E6.2"
+    ]
+   },
+   {
+    "where": "database",
+    "kind": "missing index",
+    "confidence": 85,
+    "explanation": "A query looks up orders by customer_id, which has no index.",
+    "evidence": [
+     "E3.2",
+     "E5.2"
+    ]
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 0.7
+}
