@@ -46,6 +46,6 @@ trace: one row turns yellow, purchases turn partly red, purchases turn completel
 **Behind the scenes.** About 40 customers per run vanished without an answer, though they were only looking around. The crash had cut
 the line they were about to use. And the first attempt to slow the database failed: it was too clever and found a detour.
 
-**Numbers for the screen.** 3 faults · 66% and 100% of purchases failing · 58 ms down to 4 · 1 crash, 1 bystander.
+**Numbers for the screen.** 3 faults · 66% and 100% of purchases failing · 58 ms down to 4 · 200 crashes, 40 bystanders.
 
 **Visuals.** `cp3-seismograph.mp4` · `cp3-fingerprints.png` · `cp3-grafana.png`
