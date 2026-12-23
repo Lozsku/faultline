@@ -1,0 +1,39 @@
+# docker compose up --build     starts the whole shop, with customers
+services:
+  db:
+    build: {context: ., target: db}
+    image: faultline-db
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_HOST_AUTH_METHOD: trust   # demo only: no password, and the port is not published
+    healthcheck:                         # over TCP: during setup Postgres only listens on its socket
+      test: pg_isready -h 127.0.0.1 -U postgres -d shop
+      interval: 1s
+      retries: 60
+
+  payments:
+    build: {context: ., target: shop}
+    image: faultline-shop
+    command: uvicorn shop.payments:app --host 0.0.0.0 --port 8000 --no-access-log
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck: &health
+      test: python -c "import httpx; httpx.get('http://127.0.0.1:8000/health').raise_for_status()"
+      interval: 5s
+      start_period: 20s
+      start_interval: 1s
+
+  orders:
+    image: faultline-shop
+    command: uvicorn shop.orders:app --host 0.0.0.0 --port 8000 --no-access-log
+    ports: ["127.0.0.1:8100:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      payments: {condition: service_healthy}
+    healthcheck: *health
+
+  traffic:
+    image: faultline-shop
+    command: python -u -m bench.traffic live 5
+    depends_on:
+      orders: {condition: service_healthy}
