@@ -68,3 +68,22 @@ sees only 312 orders per run, so "slowest 1%" means 3 or 4 orders.
 - The first checks ran while another project was measuring on the same machine. The baseline waited until it was finished.
 
 **Checkpoint 1 done.** Next: checkpoint 2, logs, metrics and traces.
+
+## Checkpoint 2: Watching (2026-12-23)
+
+**Question:** can one purchase be followed from start to end, and what does watching cost?
+
+**What was built:** `shop/watch.py` times every request, every call between services and every database query, and sends that with
+the logs to one extra container (Grafana's all-in-one image: Loki for logs, Prometheus for metrics, Tempo for traces). Every log
+line carries the id of its trace. `WATCH_URL=` switches it all off.
+
+**Checks before measuring** (`checks/check_watch.py`): 9 of 9 pass, and the 19 shop checks still do.
+- One purchase is one tree of 10 steps across both services and the database. Both services' log lines lead to it.
+- The metrics count exactly the requests that were made. Card tokens never reach the logs.
+- With the watch container stopped, 20 of 20 orders still go through at normal speed.
+
+**Predictions, written before running** (same 2,000 requests, watching on and off, 3 times each):
+- **100/s:** browsing goes from about 2.2 to 3 ms, buying from 57 to 60 ms.
+- **Processor time:** about 60% more in the orders service.
+- **400/s:** that extra work brings one Python process close to its limit, so browsing rises from 1.8 to about 5 ms.
+- **Errors:** none.

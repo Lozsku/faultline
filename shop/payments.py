@@ -1,13 +1,17 @@
 """The payments service: charges a card once per order. The bank is simulated."""
 import asyncio
+import logging
 import random
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+from shop import watch
 from shop.db import lifespan, pool
 
 BANK_SECONDS = 0.05  # typical time the bank takes to answer
+log = logging.getLogger('payments')
 
 app = FastAPI(title='payments', lifespan=lifespan)
+watch.start(app, 'payments')
 
 
 class Charge(BaseModel):
@@ -30,6 +34,7 @@ async def pay(charge: Charge):
                          (charge.order_id, charge.amount_cents, status))
         # read it back: if this order was already charged, the first answer stands
         row = await (await db.execute('SELECT status FROM payments WHERE order_id = %s', (charge.order_id,))).fetchone()
+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})
     return row
 
 

@@ -11,10 +11,18 @@ services:
       interval: 1s
       retries: 60
 
+  watch:                                 # keeps logs (Loki), metrics (Prometheus) and traces (Tempo), and shows them (Grafana)
+    image: grafana/otel-lgtm:0.44.0
+    mem_limit: 1500m
+    ports: ["127.0.0.1:3000:3000", "127.0.0.1:9090:9090", "127.0.0.1:3100:3100", "127.0.0.1:3200:3200"]
+
   payments:
     build: {context: ., target: shop}
     image: faultline-shop
     command: uvicorn shop.payments:app --host 0.0.0.0 --port 8000 --no-access-log
+    environment: &watched
+      WATCH_URL: ${WATCH_URL-http://watch:4318}   # start with WATCH_URL= to switch watching off
+      OTEL_SEMCONV_STABILITY_OPT_IN: http         # current names for the HTTP numbers, in seconds
     depends_on:
       db: {condition: service_healthy}
     healthcheck: &health
@@ -26,6 +34,7 @@ services:
   orders:
     image: faultline-shop
     command: uvicorn shop.orders:app --host 0.0.0.0 --port 8000 --no-access-log
+    environment: *watched
     ports: ["127.0.0.1:8100:8000"]
     depends_on:
       db: {condition: service_healthy}

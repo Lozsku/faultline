@@ -5,29 +5,12 @@ Is the shop correct? Start it first (docker compose up -d --build), then:
 
 Stops the payments container for a moment, to see what customers get.
 """
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
-import httpx
-
-shop = httpx.Client(base_url='http://127.0.0.1:8100', timeout=15)
-
-
-def compose(*args):
-    return subprocess.run(['docker', 'compose', *args], check=True, capture_output=True, text=True).stdout.strip()
+from checks.tools import buy, check, compose, shop
 
 
 def sql(query):
     return compose('exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'shop', '-Atc', query)
-
-
-def check(name, ok, note=''):
-    print('PASS' if ok else 'FAIL', name, note)
-    assert ok, name
-
-
-def buy(card='ok-check', lines=((1, 2), (2, 1)), customer=1):
-    return shop.post('/orders', json={'customer_id': customer, 'card': card,
-                                      'lines': [{'product_id': p, 'quantity': q} for p, q in lines]})
 
 
 compose('stop', 'traffic')  # nobody else in the shop while we look

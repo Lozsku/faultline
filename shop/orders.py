@@ -1,14 +1,16 @@
 """The orders service: what customers talk to. Start reading here."""
+import logging
 import os
 from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from shop import db
+from shop import db, watch
 from shop.db import pool
 
 PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')
 PAYMENT_TIMEOUT = 2.0  # seconds
+log = logging.getLogger('orders')
 
 
 @asynccontextmanager
@@ -18,6 +20,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title='orders', lifespan=lifespan)
+watch.start(app, 'orders')
 
 
 class Line(BaseModel):
@@ -66,11 +69,13 @@ async def place_order(order: NewOrder):
             '/payments', json={'order_id': order_id, 'amount_cents': total, 'card': order.card})
         answer.raise_for_status()
         status = answer.json()['status']
-    except httpx.HTTPError:
+    except httpx.HTTPError as error:
         status = 'failed'
+        log.error('order %s: payments did not answer: %r', order_id, error, extra={'order_id': order_id})
     # 3. write down how it ended
     async with pool.connection() as db:
         await db.execute('UPDATE orders SET status = %s WHERE id = %s', (status, order_id))
+    log.info('order %s %s, %s cents', order_id, status, total, extra={'order_id': order_id, 'status': status})
     if status == 'failed':
         raise HTTPException(502, f'order {order_id}: payments did not answer')
     if status == 'declined':
