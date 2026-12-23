@@ -164,7 +164,10 @@ def off():
         except ProcessLookupError:
             pass
         RESTARTER.unlink()
-    compose('up', '-d', '--wait', 'db')
+    if 'db' not in compose('ps', '--services', '--status', 'running').splitlines():
+        compose('up', '-d', '--wait', 'db')
+        compose('restart', 'orders', 'payments')  # left alone they wait longer and longer before they try the database again
+        compose('up', '-d', '--wait', '--no-deps', '--no-recreate', 'orders', 'payments')
     if sql('SHOW default_transaction_read_only') == 'on':
         sql('ALTER SYSTEM RESET default_transaction_read_only')
         sql('SELECT pg_reload_conf()')
