@@ -323,3 +323,11 @@ the right place and the right kind):
 - **Gemma:** 6 of 6 right, but about a minute and a half each.
 - **The slow database is the hardest:** no error anywhere, and the clue is something that isn't there.
 - **The healthy shop:** at least one model invents a problem.
+
+**First run:** Flash-Lite 5 of 6 faults right. It blamed the harmless deployment for one payment outage, 100% sure. On the healthy shop its
+text said "no actual functional failure", but the form had no way to say so: my mistake. The form now has "nothing is wrong".
+Nothing was changed to help it with the outage.
+
+**Predictions for the second run** (Flash-Lite, 3 investigators on each of 2 outages and 1 healthy shop):
+- Healthy: 3 of 3 say nothing is wrong.
+- Outage: 4 of 6 right; the harmless deployment fools it now and then.

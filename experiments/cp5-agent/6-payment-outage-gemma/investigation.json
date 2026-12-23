@@ -1,0 +1,266 @@
+{
+ "model": "gemma-4-26b-a4b-it",
+ "noticed": 1798030423.9,
+ "symptoms": {
+  "/orders failing": "31% of requests"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "confidence": 90,
+    "where": "payments",
+    "kind": "service down",
+    "evidence": [
+     "E1.2",
+     "E2.2",
+     "E2.4",
+     "E3.1",
+     "E6.1"
+    ],
+    "explanation": "The payments service exited 45 seconds ago, which is shortly after it was deployed. This caused the /orders endpoint to fail because orders calls payments to process payments. The connection error in orders logs indicates it cannot find the payments service."
+   }
+  ],
+  "fix": "Roll back the recent deployment of the payments service."
+ },
+ "evidence": {
+  "E1.1": "orders: running, Up 7 minutes (healthy)",
+  "E1.2": "payments: exited, Exited (0) 45 seconds ago",
+  "E1.3": "db: running, Up 27 minutes (healthy)",
+  "E2.1": "orders /customers/{customer_id}/orders | before: 1.2 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E2.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 71 ms, slowest 5% over 211 ms | during: 1.0 requests/s, 100% failing, too few successes to time",
+  "E2.3": "orders /products | before: 3.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.8 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E2.4": "payments /payments | before: 0.7 requests/s, 0% failing, typical 64 ms, slowest 5% over 194 ms | during: almost no requests",
+  "E3.1": "orders 1.0.0 ERROR | before: 0 times, during: 27 times | for example: order 1008061: payments did not answer: ConnectError('[Errno -2] Name or service not known')",
+  "E3.2": "orders 1.0.0 INFO | before: 0 times, during: 27 times | for example: order 1008061 failed, 17618 cents",
+  "E3.3": "orders 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1008029 paid, 16111 cents",
+  "E4.1": "payments 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1008029: bank said paid",
+  "E5.1": "nothing found",
+  "E6.1": "payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+ },
+ "turns": 7,
+ "tokens": 9351,
+ "seconds": 87.9,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 31% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_17136165434862968030"
+     },
+     "thoughtSignature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_17136165434862968030",
+      "response": {
+       "result": "E1.1  orders: running, Up 7 minutes (healthy)\nE1.2  payments: exited, Exited (0) 45 seconds ago\nE1.3  db: running, Up 27 minutes (healthy)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_15751423816655538759"
+     },
+     "thoughtSignature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_15751423816655538759",
+      "response": {
+       "result": "E2.1  orders /customers/{customer_id}/orders | before: 1.2 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.2 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE2.2  orders /orders | before: 0.7 requests/s, 0% failing, typical 71 ms, slowest 5% over 211 ms | during: 1.0 requests/s, 100% failing, too few successes to time\nE2.3  orders /products | before: 3.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.8 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms\nE2.4  payments /payments | before: 0.7 requests/s, 0% failing, typical 64 ms, slowest 5% over 194 ms | during: almost no requests"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "orders"
+      },
+      "id": "call_9379748769556746249"
+     },
+     "thoughtSignature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_9379748769556746249",
+      "response": {
+       "result": "E3.1  orders 1.0.0 ERROR | before: 0 times, during: 27 times | for example: order 1008061: payments did not answer: ConnectError('[Errno -2] Name or service not known')\nE3.2  orders 1.0.0 INFO | before: 0 times, during: 27 times | for example: order 1008061 failed, 17618 cents\nE3.3  orders 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1008029 paid, 16111 cents"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "payments"
+      },
+      "id": "call_16540358210042283848"
+     },
+     "thoughtSignature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_16540358210042283848",
+      "response": {
+       "result": "E4.1  payments 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1008029: bank said paid"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "contains": "ERROR",
+       "service": "payments"
+      },
+      "id": "call_2280930108108405874"
+     },
+     "thoughtSignature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_2280930108108405874",
+      "response": {
+       "result": "E5.1  nothing found"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_12339091601889442585"
+     },
+     "thoughtSignature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_12339091601889442585",
+      "response": {
+       "result": "E6.1  payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "causes": [
+        {
+         "confidence": 90,
+         "where": "payments",
+         "kind": "service down",
+         "evidence": [
+          "E1.2",
+          "E2.2",
+          "E2.4",
+          "E3.1",
+          "E6.1"
+         ],
+         "explanation": "The payments service exited 45 seconds ago, which is shortly after it was deployed. This caused the /orders endpoint to fail because orders calls payments to process payments. The connection error in orders logs indicates it cannot find the payments service."
+        }
+       ],
+       "fix": "Roll back the recent deployment of the payments service."
+      },
+      "id": "call_16452949333121459149"
+     },
+     "thoughtSignature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_16452949333121459149",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

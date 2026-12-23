@@ -1,0 +1,231 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798029885.5,
+ "symptoms": {
+  "/orders failing": "11% of requests"
+ },
+ "diagnosis": {
+  "fix": "Roll back orders service to version 1.0.0 or update BULK_DISCOUNT to include all quantities (or handle missing keys with a default).",
+  "causes": [
+   {
+    "kind": "code change",
+    "evidence": [
+     "E2.1",
+     "E3.2"
+    ],
+    "confidence": 100,
+    "where": "orders",
+    "explanation": "Orders version 1.1.0 introduced a bulk discount calculation that attempts to look up `BULK_DISCOUNT[line.quantity]`. When a customer buys a quantity not present in the dictionary (such as quantity 3), it raises a KeyError, causing requests to `/orders` to fail."
+   }
+  ]
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.1 requests/s, 0% failing, typical 3 ms, slowest 5% over 8 ms | during: 1.2 requests/s, 0% failing, typical 3 ms, slowest 5% over 8 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 65 ms, slowest 5% over 97 ms | during: 0.8 requests/s, 64% failing, typical 70 ms, slowest 5% over 220 ms",
+  "E1.3": "orders /products | before: 3.0 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.7 requests/s, 0% failing, typical 54 ms, slowest 5% over 96 ms | during: 0.3 requests/s, 0% failing, typical 50 ms, slowest 5% over 97 ms",
+  "E2.1": "orders 1.1.0 ERROR | before: 0 times, during: 15 times | for example: Exception in ASGI application | File \"/app/shop/orders.py\", line 61, in <genexpr> / total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines) / KeyError: 3",
+  "E2.2": "payments 1.0.0 INFO | before: 31 times, during: 8 times | for example: order 1007721: bank said paid",
+  "E2.3": "orders 1.1.0 INFO | before: 0 times, during: 8 times | for example: order 1007721 paid, 6391 cents",
+  "E2.4": "orders 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1007709 paid, 20077 cents",
+  "E2.5": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1007696: bank said declined",
+  "E2.6": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1007696 declined, 22091 cents",
+  "E3.1": "payments 1.0.0 deployed 4.1 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E3.2": "orders 1.1.0 deployed 0.1 minutes before the incident was noticed. Code change:\n--- shop/orders.py\n+++ shop/orders.py\n@@ -10,3 +10,4 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n+BULK_DISCOUNT = {1: 0, 2: 5}  # percent off when buying several of the same thing\n PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')\n@@ -59,3 +60,3 @@\n             raise HTTPException(404, 'no such product')\n-        total = sum(prices[line.product_id] * line.quantity for line in order.lines)\n+        total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines)\n         order_id = (await (await db.execute(",
+  "E4.1": "orders: running, Up 27 seconds (healthy)",
+  "E4.2": "payments: running, Up 4 minutes (healthy)",
+  "E4.3": "db: running, Up 18 minutes (healthy)",
+  "E5.1": "table order_lines, about 1018814 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1007722 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1006372 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.8 ms typical in 15 | during: 3.0 ms typical in 11, 0 with errors | trace a12c14d0ef7f53e06753e1d5c35ed193",
+  "E6.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.2 ms typical in 15 | during: 1.4 ms typical in 11, 0 with errors | trace a12c14d0ef7f53e06753e1d5c35ed193",
+  "E6.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 32 | during: 0.4 ms typical in 10, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da",
+  "E6.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.7 ms typical in 13 | during: 1.0 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da",
+  "E6.5": "/orders > orders: POST | before: 48.5 ms typical in 13 | during: 51.2 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da",
+  "E6.6": "/orders > orders: POST /orders | before: 55.8 ms typical in 13 | during: 4.8 ms typical in 8, 5 with errors | trace fe63381e05312d33dd94dedf46a5a65e",
+  "E6.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 13 | during: 1.2 ms typical in 8, 0 with errors | trace fe63381e05312d33dd94dedf46a5a65e",
+  "E6.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 13 | during: 1.4 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da",
+  "E6.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 2.0 ms typical in 13 | during: 1.8 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da",
+  "E6.10": "/orders > payments: POST /payments | before: 46.0 ms typical in 13 | during: 49.2 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da",
+  "E6.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 13 | during: 0.3 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da",
+  "E6.12": "/products > orders: GET /products | before: 2.3 ms typical in 32 | during: 2.4 ms typical in 41, 0 with errors | trace 1f2edd1ca189c39fb87dad2244e323b8",
+  "E6.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.8 ms typical in 32 | during: 0.9 ms typical in 41, 0 with errors | trace 1f2edd1ca189c39fb87dad2244e323b8"
+ },
+ "turns": 3,
+ "tokens": 6590,
+ "seconds": 8.7,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 11% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_5803712246149881910"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3v4/yULWiAdCt6dIOInGa2+Bn1V/F/Y1Ccy830oQurXdxPTsstypEPLihVI4nP9RY133vuzqMId8+XpGE/iXMBanDmOc+tYFvj9xBZ/4uhWHKHCKTKa4XmhebEmNF8P6w2MzIxp1kfXia7WBUHHiWyPQyN77fuSqCrsnxh8M14dTIUSa8KWH38uYx+AmmbOOMRlJEjPPcn5CM1Gk6c="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {},
+      "id": "call_5803712246149885867"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_5803712246149885728"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_5803712246149885589"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_5803712246149885450"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_5803712246149881910",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.1 requests/s, 0% failing, typical 3 ms, slowest 5% over 8 ms | during: 1.2 requests/s, 0% failing, typical 3 ms, slowest 5% over 8 ms\nE1.2  orders /orders | before: 0.7 requests/s, 0% failing, typical 65 ms, slowest 5% over 97 ms | during: 0.8 requests/s, 64% failing, typical 70 ms, slowest 5% over 220 ms\nE1.3  orders /products | before: 3.0 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.7 requests/s, 0% failing, typical 54 ms, slowest 5% over 96 ms | during: 0.3 requests/s, 0% failing, typical 50 ms, slowest 5% over 97 ms"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_5803712246149885867",
+      "response": {
+       "result": "E2.1  orders 1.1.0 ERROR | before: 0 times, during: 15 times | for example: Exception in ASGI application | File \"/app/shop/orders.py\", line 61, in <genexpr> / total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines) / KeyError: 3\nE2.2  payments 1.0.0 INFO | before: 31 times, during: 8 times | for example: order 1007721: bank said paid\nE2.3  orders 1.1.0 INFO | before: 0 times, during: 8 times | for example: order 1007721 paid, 6391 cents\nE2.4  orders 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1007709 paid, 20077 cents\nE2.5  payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1007696: bank said declined\nE2.6  orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1007696 declined, 22091 cents"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_5803712246149885728",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 4.1 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\nE3.2  orders 1.1.0 deployed 0.1 minutes before the incident was noticed. Code change:\n--- shop/orders.py\n+++ shop/orders.py\n@@ -10,3 +10,4 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n+BULK_DISCOUNT = {1: 0, 2: 5}  # percent off when buying several of the same thing\n PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')\n@@ -59,3 +60,3 @@\n             raise HTTPException(404, 'no such product')\n-        total = sum(prices[line.product_id] * line.quantity for line in order.lines)\n+        total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines)\n         order_id = (await (await db.execute("
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_5803712246149885589",
+      "response": {
+       "result": "E4.1  orders: running, Up 27 seconds (healthy)\nE4.2  payments: running, Up 4 minutes (healthy)\nE4.3  db: running, Up 18 minutes (healthy)"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_5803712246149885450",
+      "response": {
+       "result": "E5.1  table order_lines, about 1018814 rows, indexes: btree (order_id)\nE5.2  table orders, about 1007722 rows, indexes: btree (id); btree (customer_id, created_at DESC)\nE5.3  table payments, about 1006372 rows, indexes: btree (order_id)\nE5.4  table products, about 50 rows, indexes: btree (id)\nE5.5  connections: 1 active\nE5.6  connections: 20 idle\nE5.7  waiting for a lock: 0"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_5681872685066655238"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3uMRxnHiORxMs+wwePVrU+SBGVP0wxJgdCcB7Y6+UcEhcVb/pkB8cnN89nI5NJfqWGen1q8PXy7V3+iFxk6y7QNTIt6Fa5y6ss6Y7DGElDls86olK7YePrtIVm55/UVIQ0JM7G/6AtwXkDFMfvymhTxCxb/RJpM4P0Hq3mXrC4FNR7aug9jUhR3+oQAjEqK2LFQJFkpNTcS9xcVtDg="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_5681872685066655238",
+      "response": {
+       "result": "E6.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.8 ms typical in 15 | during: 3.0 ms typical in 11, 0 with errors | trace a12c14d0ef7f53e06753e1d5c35ed193\nE6.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.2 ms typical in 15 | during: 1.4 ms typical in 11, 0 with errors | trace a12c14d0ef7f53e06753e1d5c35ed193\nE6.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 32 | during: 0.4 ms typical in 10, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da\nE6.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.7 ms typical in 13 | during: 1.0 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da\nE6.5  /orders > orders: POST | before: 48.5 ms typical in 13 | during: 51.2 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da\nE6.6  /orders > orders: POST /orders | before: 55.8 ms typical in 13 | during: 4.8 ms typical in 8, 5 with errors | trace fe63381e05312d33dd94dedf46a5a65e\nE6.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 13 | during: 1.2 ms typical in 8, 0 with errors | trace fe63381e05312d33dd94dedf46a5a65e\nE6.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 13 | during: 1.4 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da\nE6.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 2.0 ms typical in 13 | during: 1.8 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da\nE6.10  /orders > payments: POST /payments | before: 46.0 ms typical in 13 | during: 49.2 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da\nE6.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 13 | during: 0.3 ms typical in 3, 0 with errors | trace 1f2680a4f7e9be6d3f47d669fee4a0da\nE6.12  /products > orders: GET /products | before: 2.3 ms typical in 32 | during: 2.4 ms typical in 41, 0 with errors | trace 1f2edd1ca189c39fb87dad2244e323b8\nE6.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.8 ms typical in 32 | during: 0.9 ms typical in 41, 0 with errors | trace 1f2edd1ca189c39fb87dad2244e323b8"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "fix": "Roll back orders service to version 1.0.0 or update BULK_DISCOUNT to include all quantities (or handle missing keys with a default).",
+       "causes": [
+        {
+         "kind": "code change",
+         "evidence": [
+          "E2.1",
+          "E3.2"
+         ],
+         "confidence": 100,
+         "where": "orders",
+         "explanation": "Orders version 1.1.0 introduced a bulk discount calculation that attempts to look up `BULK_DISCOUNT[line.quantity]`. When a customer buys a quantity not present in the dictionary (such as quantity 3), it raises a KeyError, causing requests to `/orders` to fail."
+        }
+       ]
+      },
+      "id": "call_16329453691410469592"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3sry10PUJXzy0R20WCFpgWNzZyjC1KZiLs3xPey3ZL6FM296sP/MIjp90o/D0KpvW3pO0pOCTwJwVnxQbObdRGA56uX+9IMt7kwWavfqbR52TlneghN8DRs3IkT8EOYlPqWISaTkP8HKQTMKsl1qvrBHbVWYip8Vjd8kXioxR3pq8nSRbo9fjXJncnWS99qrYLTkY5Gg0Ozxk18qMw="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_16329453691410469592",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
