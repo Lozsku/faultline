@@ -402,3 +402,28 @@ else, and must say what is wrong, why, what to do, and whether it has been fixed
 - From breaking to an answer on the screen: 40 to 50 s (10 to notice, 20 waiting for late traces, 5 to 20 for the AI).
 - The AI is right on the bad deploy and the slow database. The payment outage is close to a coin flip: 3 of 5 so far.
 - The stand-in gets "what", "why" and "what to do" right 3 of 3 times, and understands that nothing has been fixed 3 of 3 times.
+
+### Results
+
+| Fault | Noticed after | Answer on the screen after | AI's cause | Stand-in understood the page |
+|---|---|---|---|---|
+| Bad deploy | 16.0 s | 46.3 s | Right | Yes |
+| Slow database | 5.8 s | 42.2 s | Right | Yes |
+| Payment outage | 9.3 s | 40.8 s | **Wrong:** blamed the harmless deployment, 100% sure | Yes, so it repeated the wrong cause |
+
+| Prediction | Result | Right? |
+|---|---|---|
+| 40 to 50 s from breaking to answer | 41 to 46 s | Yes |
+| Right on the bad deploy and slow database, coin flip on the outage | Exactly so. With the right alarm, the outage is now 3 of 6 | Yes |
+| Stand-in: what, why and what to do 3 of 3; not fixed yet 3 of 3 | It read the page correctly 3 of 3 times | Yes |
+
+**What I learned**
+- **A clear page spreads mistakes just as clearly.** The proof that the AI was wrong was on the screen: a change that only rewords a log
+  line. The stand-in read it, and the warning, and still passed on the wrong cause.
+- **A right cause can come with an invented detail.** For the slow database it said the table "grew to over one million rows". It
+  always had that many.
+- **Noticing got slower.** The bad deploy took 16 s, because three customers must now fail and few buy at any moment. No false alarm in this run.
+
+**Limits:** one try per fault, and the stand-in is a model, not a person. Showing it to a friend is the real test.
+
+**Next:** checkpoint 7: many faults, harder ones, and a simple rule-based baseline. The outage will show whether the AI beats plain rules.

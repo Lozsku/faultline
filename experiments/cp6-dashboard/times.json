@@ -1,0 +1,23 @@
+[
+ {
+  "fault": "bad-deploy",
+  "noticed": 16.0,
+  "answered": 46.3,
+  "cause": "orders: code change",
+  "error": null
+ },
+ {
+  "fault": "slow-database",
+  "noticed": 5.8,
+  "answered": 42.2,
+  "cause": "database: missing index",
+  "error": null
+ },
+ {
+  "fault": "payment-outage",
+  "noticed": 9.3,
+  "answered": 40.8,
+  "cause": "payments: code change",
+  "error": null
+ }
+]

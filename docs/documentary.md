@@ -82,3 +82,20 @@ the smoke alarm rang for the wrong room, seconds before the real fire: two of th
 **Numbers for the screen.** 6 tools · 7 of 9 right · 2 fooled, 100% sure · 1 false alarm · 0 euros.
 
 **Visuals.** `cp5-agent.mp4` · `cp5-agent.png`
+
+## Chapter 6: The control room
+
+**The hook.** The cleaner the screen, the easier it is to believe.
+
+**What happened.** The shop gets a page a stranger can read: what hurts, why, the evidence, and what to do. Something breaks; about 45
+seconds later the page explains it, and nobody touched a key.
+
+**The surprise.** Payments went dark and the detective fell for the decoy again. A second AI was shown only the page. It repeated the
+wrong answer, with the harmless one-line change right there on the screen.
+
+**Behind the scenes.** The first version of the page may have been making the shop slow by looking at it too often. And the smoke alarm
+from chapter 4 learned to wait for three hurt customers.
+
+**Numbers for the screen.** 41 to 46 seconds from broken to explained · 2 of 3 right · 3 of 3 understood · 0 buttons that change anything.
+
+**Visuals.** `cp6-dashboard.mp4` · `experiments/cp6-dashboard/*-full.png`

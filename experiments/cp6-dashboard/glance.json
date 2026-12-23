@@ -1,0 +1,23 @@
+{
+ "bad-deploy": {
+  "what_is_wrong": "50% of requests are failing.",
+  "why": "A newly deployed code change in the orders service introduced a BULK_DISCOUNT dictionary lacking keys for quantities of 3 or more, causing a KeyError.",
+  "what_to_do": "Update BULK_DISCOUNT in orders.py to handle quantities larger than 2, or use a default value or .get() when looking up quantities.",
+  "already_fixed": "No, nothing has been changed and a person decides.",
+  "confusing": "The AI claims it is 100% sure, but admits it is 100% sure of wrong answers too."
+ },
+ "slow-database": {
+  "what_is_wrong": "Order history is slow.",
+  "why": "The database table 'orders' grew to over one million rows without an index on customer_id, causing the query to perform a sequential scan.",
+  "what_to_do": "Create an index on the customer_id column in the orders table.",
+  "already_fixed": "No, nothing has been changed.",
+  "confusing": "The AI states it is 90% sure, but admits that in tests it was 100% sure of wrong answers too."
+ },
+ "payment-outage": {
+  "what_is_wrong": "31% of requests fail.",
+  "why": "A code change broke the payments service.",
+  "what_to_do": "Rollback the recent change in the payments service or fix the code that causes it to exit immediately upon startup, then restart the payments service.",
+  "already_fixed": "Nothing has been changed.",
+  "confusing": "The AI says it is 100% sure, but the page warns that it can be 100% sure of wrong answers too."
+ }
+}
