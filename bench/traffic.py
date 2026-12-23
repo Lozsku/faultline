@@ -76,13 +76,13 @@ async def replay(rate):
     rows = []
     async with client() as c:
         await asyncio.gather(*(c.get('/products') for _ in range(20)))  # warm up
-        start = time.perf_counter()
+        started, start = time.time(), time.perf_counter()
         await arrivals(c, random.Random(SEED), rate, REQUESTS, lambda *row: rows.append(row))
         seconds = time.perf_counter() - start
     rows = [[kind, status, round(took, 5), round(late, 5), round(due - start, 3)] for kind, status, took, late, due in rows]
     text = ',\n'.join(json.dumps(row) for row in rows)
     print(
-        f'{{"rate": {rate}, "seconds": {seconds:.3f}, "columns": ["kind", "status", "took", "sent_late", "at"], "rows": [\n{text}\n]}}')
+        f'{{"rate": {rate}, "seconds": {seconds:.3f}, "started": {started:.3f}, "columns": ["kind", "status", "took", "sent_late", "at"], "rows": [\n{text}\n]}}')
     print(f'{len(rows) / seconds:.1f} requests/s', dict(sorted(Counter(f'{r[0]} {r[1]}' for r in rows).items())), file=sys.stderr)
 
 

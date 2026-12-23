@@ -3,13 +3,14 @@
 Breaks a small shop on purpose, then finds out why it broke.
 Same rule as local-llm and llm-serve: **change one thing, measure it, write down what I learn.**
 
-![One purchase followed through both services](docs/media/cp2-purchase.gif)
+![One line per customer while three faults come and go](docs/media/cp3-seismograph.gif)
 
 | # | Checkpoint | Result |
 |---|---|---|
 | 1 | Demo shop with simulated customers | Normal is 2 ms to look, 57 ms to buy, 0 errors in 18,000 requests; no slower at 400 requests/s |
 | 2 | Logs, metrics and traces | One purchase is 10 steps across 2 services; watching costs 25-29% more processor time and no measurable delay |
-| 3-8 | Faults, alerts, AI investigator, dashboard, evaluation, write-up | [planned](docs/plan.md) |
+| 3 | Three switchable faults | Each leaves its own fingerprint; a failing shop looks 10 times faster, so speed alone misleads |
+| 4-8 | Alerts, AI investigator, dashboard, evaluation, write-up | [planned](docs/plan.md) |
 
 ## Run it
 
@@ -34,6 +35,7 @@ docker compose down -v           # stop it and forget the data
 | [`shop/schema.sql`](shop/schema.sql) | The tables, and 1,000,000 past orders |
 | [`faults.py`](faults.py) | Breaks the shop in three ways, and heals it |
 | [`bench/traffic.py`](bench/traffic.py) | Pretend customers: live, or the same 2,000 requests replayed |
+| [`bench/evidence.py`](bench/evidence.py) | What an investigator can read in the logs |
 | [`bench/summary.py`](bench/summary.py) | Turns raw results into the numbers in the journal |
 | [`checks/`](checks) | Is it correct? |
 | [`experiments/`](experiments) | Raw results, one folder per run |

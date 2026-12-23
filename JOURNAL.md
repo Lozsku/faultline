@@ -162,3 +162,54 @@ from 1 to 12 ms. This changes the normal shop, so normal is measured again here.
 | My orders, median | 2 ms | 20 ms | 2 ms | 2 ms |
 | Purchases that fail | 0% | 0% | about 60%, code 500 | 100%, code 502 |
 | Purchases seen by payments | 312 | 312 | about 125 | 0 |
+
+**At a glance:** three faults, three different pictures.
+
+![One line per customer while the faults come and go](docs/media/cp3-seismograph.gif)
+
+*(A real 40 second run at real speed. Sharper version: [`cp3-seismograph.mp4`](docs/media/cp3-seismograph.mp4). The red blocks
+across all three rows are orders restarting for a deploy or a rollback.)*
+
+![Six signals for normal and each fault](docs/media/cp3-fingerprints.png)
+
+**Results** (average of 3 repeats; range in brackets; raw data in `experiments/cp3-faults/`, code `723529d`):
+
+| | Normal | slow-database | bad-deploy | payment-outage |
+|---|---|---|---|---|
+| Browse, median | 2.3 ms (2.2-2.4) | 2.1 ms (2.1-2.2) | 2.3 ms (2.2-2.3) | 2.3 ms (2.3-2.3) |
+| My orders, median | 2.4 ms (2.3-2.6) | **12.7 ms** (12.3-13.1) | 2.4 ms (2.3-2.5) | 2.4 ms (2.3-2.4) |
+| Buy, median, failures included | 58 ms (56-61) | 57 ms (56-57) | **3.6 ms** (3.4-3.7) | **6.2 ms** (6.2-6.3) |
+| Purchases that fail | 0% | 0% | **66%** (65-66), code 500 | **100%**, code 502 |
+| Purchases seen by payments | 312 | 312 | **107** (107-108) | **0** |
+| Error lines in orders | 0 | 0 | 201 (200-203) | 312 |
+| New version in the logs | no | no | **orders 1.1.0** | no |
+
+**Predictions:**
+
+| Prediction | Result | Right? |
+|---|---|---|
+| slow-database: my orders 20 ms, browse 3 ms | 12.7 and 2.1 ms | Half: right place, less severe, browsing untouched |
+| bad-deploy: 60% fail with code 500, payments sees 125 | 66%, 107 | Mostly |
+| payment-outage: 100% fail with code 502, payments sees 0 | Exactly that | Yes |
+
+**What I learned:**
+- **The fingerprints don't overlap.** Slow and silent, crashing with a new version, or failing while payments goes quiet.
+- **A broken shop looks fast.** During both failing faults, buying took 4 to 6 ms instead of 58, because failing is quick. An alert
+  that only watches speed would see an improvement. Checkpoint 4 must watch errors and speed separately.
+- **The slow database writes no errors at all.** Only the timings give it away, so the agent can't just read the error log.
+- **Innocent bystanders.** In each bad-deploy run about 40 customers got no answer, most of them only looking around. When the code
+  crashes, the web server drops that connection without saying so, and the next customer to reuse it gets nothing. Tested apart:
+  after a crash, 100 of 100 next requests on the same connection failed; after a normal purchase, 0 of 100.
+- **The shop can't see its bystanders.** They never reached it, so its own metrics don't count them. Only the customers know.
+
+The crash in Grafana, with the exact error:
+
+![Crash logs in Grafana](docs/media/cp3-grafana.png)
+
+**Limits of this test:** these are three clear faults, one at a time, at full strength. Real incidents overlap, come and go, and
+start small. The slow database is about 5 times slower, which hurts in a graph more than it would annoy a person.
+
+**Mistakes on the way:** the first slow database was hardly slow. My check demanded 15 ms, a guess, and failed at 12; it now compares
+with the healthy speed. And the crash details were missing from my evidence, because the logs keep them in a separate field.
+
+**Checkpoint 3 done.** Next: checkpoint 4, noticing faults automatically.

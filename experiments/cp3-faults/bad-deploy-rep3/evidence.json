@@ -1,0 +1,14 @@
+{
+ "lines": {
+  "orders": 311,
+  "payments": 108
+ },
+ "error_lines": {
+  "orders": 203
+ },
+ "versions": [
+  "orders 1.1.0",
+  "payments 1.0.0"
+ ],
+ "last_error": "^^^^^^^^^^^^^^\n  File \"/app/shop/orders.py\", line 61, in <genexpr>\n    total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines)\n                                                                 ~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nKeyError: 3\n"
+}

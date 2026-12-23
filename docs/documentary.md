@@ -33,3 +33,19 @@ up afterwards. All 312 were there, complete.
 **Numbers for the screen.** 10 steps · 44 ms · 0 ms the customer notices · 25-29% more processor time · 312 of 312 recorded.
 
 **Visuals.** `cp2-purchase.mp4` · `cp2-grafana.png` · `cp2-cost.png`
+
+## Chapter 3: Breaking things on purpose
+
+**The hook.** Three ways to ruin a shop's day. Could you tell which one happened just from the needle on a seismograph?
+
+**What happened.** The shop is broken three times: a missing index, a bad new version, and payments going dark. Each leaves a different
+trace: one row turns yellow, purchases turn partly red, purchases turn completely red.
+
+**The surprise.** A broken shop looks *faster*. Failing takes 4 ms, succeeding takes 58. Watch only the speed and you'd celebrate.
+
+**Behind the scenes.** About 40 customers per run vanished without an answer, though they were only looking around. The crash had cut
+the line they were about to use. And the first attempt to slow the database failed: it was too clever and found a detour.
+
+**Numbers for the screen.** 3 faults · 66% and 100% of purchases failing · 58 ms down to 4 · 1 crash, 1 bystander.
+
+**Visuals.** `cp3-seismograph.mp4` · `cp3-fingerprints.png` · `cp3-grafana.png`
