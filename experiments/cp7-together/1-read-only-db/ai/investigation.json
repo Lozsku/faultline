@@ -1,0 +1,296 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798044053.2,
+ "symptoms": {
+  "/orders failing": "31% of requests"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "explanation": "The orders service is attempting to execute an INSERT statement within a read-only database transaction during requests to /orders, raising a ReadOnlySqlTransaction error.",
+    "confidence": 100,
+    "kind": "configuration",
+    "evidence": [
+     "E2.1",
+     "E4.4"
+    ],
+    "where": "database"
+   }
+  ],
+  "fix": "Ensure the database transaction for order creation is configured to allow write operations (read_only=False)."
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.5 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.0 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 68 ms, slowest 5% over 170 ms | during: 0.7 requests/s, 100% failing, too few successes to time",
+  "E1.3": "orders /products | before: 2.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.7 requests/s, 0% failing, typical 61 ms, slowest 5% over 98 ms | during: almost no requests",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 19 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.ReadOnlySqlTransaction: cannot execute INSERT in a read-only transaction",
+  "E3.1": "payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.7 ms typical in 20 | during: 3.1 ms typical in 13, 0 with errors | trace 48d3b385db382dcae9490f73251ca4be",
+  "E4.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.3 ms typical in 20 | during: 1.4 ms typical in 13, 0 with errors | trace 48d3b385db382dcae9490f73251ca4be",
+  "E4.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 21 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f",
+  "E4.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 7 | during: 1.0 ms typical in 9, 9 with errors | trace bfd3dadc92ed3e9205e92d86fe71ddb6",
+  "E4.5": "/orders > orders: POST | before: 82.8 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f",
+  "E4.6": "/orders > orders: POST /orders | before: 88.5 ms typical in 7 | during: 4.9 ms typical in 9, 9 with errors | trace bfd3dadc92ed3e9205e92d86fe71ddb6",
+  "E4.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 7 | during: 0.9 ms typical in 9, 0 with errors | trace bfd3dadc92ed3e9205e92d86fe71ddb6",
+  "E4.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f",
+  "E4.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.3 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f",
+  "E4.10": "/orders > payments: POST /payments | before: 80.8 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f",
+  "E4.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f",
+  "E4.12": "/products > orders: GET /products | before: 2.3 ms typical in 33 | during: 2.1 ms typical in 38, 0 with errors | trace 8f65d64db99b54d947d93c1c12a32bd3",
+  "E4.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.8 ms typical in 33 | during: 0.7 ms typical in 38, 0 with errors | trace 8f65d64db99b54d947d93c1c12a32bd3",
+  "E5.1": "table order_lines, about 1036086 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1014743 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1012643 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up About a minute (healthy)",
+  "E6.2": "payments: running, Up About a minute (healthy)",
+  "E6.3": "db: running, Up About a minute (healthy)",
+  "E7.1": "payments 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1014738: bank said paid",
+  "E7.2": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014731: bank said declined"
+ },
+ "looks": [
+  {
+   "at": 1798044074.5,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798044074.5,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 2
+  },
+  {
+   "at": 1798044074.5,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 3
+  },
+  {
+   "at": 1798044075.1,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798044076.3,
+   "tool": "database_state",
+   "arguments": {},
+   "number": 5
+  },
+  {
+   "at": 1798044076.4,
+   "tool": "service_state",
+   "arguments": {},
+   "number": 6
+  },
+  {
+   "at": 1798044076.4,
+   "tool": "search_logs",
+   "arguments": {
+    "service": "payments"
+   },
+   "number": 7
+  }
+ ],
+ "started": 1798044073.4,
+ "turns": 3,
+ "tokens": 6537,
+ "seconds": 6.8,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 31% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_4386548397688575754"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3ueSJ22T0TByyXPG5WHnP3SJtKM10SvLgOkBwGf/Kgm1MMNuyiQFb14GSTJwFKx7JYWXgJDrcV2ybvMN0tPRbjtqITPYrIvtgMqtBNmqdOZdabzUeFZxDmJMeHd9SJYjTP8FxfxknHYQjt+fUWqNI0I1txCqW+xMjUkvCtbNV+AE5HHwiQfTGL+aHerJQ8HAzQ7ts7Q7GQYIAMxZK8="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_4386548397688577387"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_4386548397688574924"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_4386548397688576557"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_4386548397688575754",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.5 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.0 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.7 requests/s, 0% failing, typical 68 ms, slowest 5% over 170 ms | during: 0.7 requests/s, 100% failing, too few successes to time\nE1.3  orders /products | before: 2.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.7 requests/s, 0% failing, typical 61 ms, slowest 5% over 98 ms | during: almost no requests"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_4386548397688577387",
+      "response": {
+       "result": "E2.1  orders 1.0.0 ERROR | before: 0 times, during: 19 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.ReadOnlySqlTransaction: cannot execute INSERT in a read-only transaction"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_4386548397688574924",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_4386548397688576557",
+      "response": {
+       "result": "E4.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.7 ms typical in 20 | during: 3.1 ms typical in 13, 0 with errors | trace 48d3b385db382dcae9490f73251ca4be\nE4.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.3 ms typical in 20 | during: 1.4 ms typical in 13, 0 with errors | trace 48d3b385db382dcae9490f73251ca4be\nE4.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 21 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f\nE4.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 7 | during: 1.0 ms typical in 9, 9 with errors | trace bfd3dadc92ed3e9205e92d86fe71ddb6\nE4.5  /orders > orders: POST | before: 82.8 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f\nE4.6  /orders > orders: POST /orders | before: 88.5 ms typical in 7 | during: 4.9 ms typical in 9, 9 with errors | trace bfd3dadc92ed3e9205e92d86fe71ddb6\nE4.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 7 | during: 0.9 ms typical in 9, 0 with errors | trace bfd3dadc92ed3e9205e92d86fe71ddb6\nE4.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f\nE4.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.3 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f\nE4.10  /orders > payments: POST /payments | before: 80.8 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f\nE4.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 7 | during: never happened, 0 with errors | trace 2ac6b4a13512bb24a1233c6f8fb09d0f\nE4.12  /products > orders: GET /products | before: 2.3 ms typical in 33 | during: 2.1 ms typical in 38, 0 with errors | trace 8f65d64db99b54d947d93c1c12a32bd3\nE4.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.8 ms typical in 33 | during: 0.7 ms typical in 38, 0 with errors | trace 8f65d64db99b54d947d93c1c12a32bd3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_11289019082932995756"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3vFBM88CESECT65Z8BTG/oFfvqLGWBATAGPUdZ5xPiZHYlvepd88c2+PgfBvkEp+EtvIE5kx8Fq5x6JMGhIcrmeySwiVqN5MTz9IHtp4HraxS/khT9hTPY0+ak1XZARElWNwMUnOfWJ2cXMveO/OaiZvvYdoBAKWJjomwIchsnNizCGlZESI5Ju7EF1j0RUbQVJf5sJfT0zyJDFkmU="
+    },
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_11289019082932997069"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "payments"
+      },
+      "id": "call_11289019082932994286"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_11289019082932995756",
+      "response": {
+       "result": "E5.1  table order_lines, about 1036086 rows, indexes: btree (order_id)\nE5.2  table orders, about 1014743 rows, indexes: btree (id); btree (customer_id, created_at DESC)\nE5.3  table payments, about 1012643 rows, indexes: btree (order_id)\nE5.4  table products, about 50 rows, indexes: btree (id)\nE5.5  connections: 1 active\nE5.6  connections: 20 idle\nE5.7  waiting for a lock: 0"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_11289019082932997069",
+      "response": {
+       "result": "E6.1  orders: running, Up About a minute (healthy)\nE6.2  payments: running, Up About a minute (healthy)\nE6.3  db: running, Up About a minute (healthy)"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_11289019082932994286",
+      "response": {
+       "result": "E7.1  payments 1.0.0 INFO | before: 31 times, during: 0 times | for example: order 1014738: bank said paid\nE7.2  payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014731: bank said declined"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "causes": [
+        {
+         "explanation": "The orders service is attempting to execute an INSERT statement within a read-only database transaction during requests to /orders, raising a ReadOnlySqlTransaction error.",
+         "confidence": 100,
+         "kind": "configuration",
+         "evidence": [
+          "E2.1",
+          "E4.4"
+         ],
+         "where": "database"
+        }
+       ],
+       "fix": "Ensure the database transaction for order creation is configured to allow write operations (read_only=False)."
+      },
+      "id": "call_11619516033710780744"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3tm/9Y4+JZwA4aCbbp9x2SK7WnWKP6Ld0NithEwIfPMlu97KcktJ+g2oGRFVu2UM+D4dEZn0e5PZ4OfR8WhFuEoUOb7kztglPqha8I22fNRxgXXK590iOW95OVgkla61fH4fhERhoxWtPsl3hzlEaT06EAYfsa3IG5Z7xJmrBmaZklTsSaeljqEt6Q2tRCHlO7LlDEjpIevzlbulpU="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_11619516033710780744",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

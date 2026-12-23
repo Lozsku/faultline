@@ -1,0 +1,67 @@
+{
+ "symptoms": {
+  "/orders failing": "40% of requests"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 0.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.6 requests/s, 0% failing, typical 73 ms, slowest 5% over 180 ms | during: 0.8 requests/s, 41% failing, typical 62 ms, slowest 5% over 152 ms",
+  "E1.3": "orders /products | before: 2.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 61 ms, slowest 5% over 96 ms | during: 0.5 requests/s, 0% failing, typical 58 ms, slowest 5% over 152 ms",
+  "E2.1": "orders 1.1.0 ERROR | before: 0 times, during: 9 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.NumericValueOutOfRange: integer out of range",
+  "E2.2": "payments 1.0.0 INFO | before: 27 times, during: 12 times | for example: order 1014530: bank said paid",
+  "E2.3": "orders 1.1.0 INFO | before: 0 times, during: 12 times | for example: order 1014530 is paid, 1396700000 cents",
+  "E2.4": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: Finished server process [1]",
+  "E2.5": "orders 1.1.0 INFO | before: 1 times, during: 0 times | for example: Started server process [1]",
+  "E2.6": "orders 1.1.0 INFO | before: 1 times, during: 0 times | for example: Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)",
+  "E2.7": "orders 1.0.0 INFO | before: 27 times, during: 0 times | for example: order 1014515 paid, 36743 cents",
+  "E2.8": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014497: bank said declined",
+  "E2.9": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014497 declined, 6802 cents",
+  "E2.10": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: Shutting down",
+  "E2.11": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: Waiting for application shutdown.",
+  "E2.12": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: Application shutdown complete.",
+  "E2.13": "orders 1.1.0 INFO | before: 1 times, during: 0 times | for example: orders 1.1.0 started",
+  "E2.14": "orders 1.1.0 INFO | before: 1 times, during: 0 times | for example: Waiting for application startup.",
+  "E2.15": "orders 1.1.0 INFO | before: 1 times, during: 0 times | for example: Application startup complete.",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 13 | during: 2.2 ms typical in 6, 0 with errors | trace cbc2012a4c990f07b0b0cd067e2bdcbb",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 0.9 ms typical in 13 | during: 1.0 ms typical in 6, 0 with errors | trace cbc2012a4c990f07b0b0cd067e2bdcbb",
+  "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 22 | during: 0.8 ms typical in 9, 0 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.4 ms typical in 9 | during: 0.8 ms typical in 12, 5 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.5": "/orders > orders: POST | before: 67.4 ms typical in 9 | during: 58.1 ms typical in 7, 0 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.6": "/orders > orders: POST /orders | before: 75.6 ms typical in 9 | during: 61.3 ms typical in 12, 5 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.7 ms typical in 9 | during: 0.9 ms typical in 12, 0 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 9 | during: 0.8 ms typical in 7, 0 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.4 ms typical in 9 | during: 1.1 ms typical in 7, 0 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.10": "/orders > payments: POST /payments | before: 65.4 ms typical in 9 | during: 56.6 ms typical in 7, 0 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.5 ms typical in 9 | during: 0.7 ms typical in 7, 0 with errors | trace ff23428a471627f5cf4d393594c897cd",
+  "E3.12": "/products > orders: GET /products | before: 2.3 ms typical in 38 | during: 1.9 ms typical in 42, 0 with errors | trace 209262a05df3a078dc86f5c37fc1616c",
+  "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.8 ms typical in 38 | during: 0.7 ms typical in 42, 0 with errors | trace 209262a05df3a078dc86f5c37fc1616c",
+  "E4.1": "payments 1.0.0 deployed 4.4 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.2": "orders 1.1.0 deployed 0.4 minutes before the incident was noticed. Code change:\n--- shop/orders.py\n+++ shop/orders.py\n@@ -10,3 +10,3 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')\n@@ -78,3 +78,3 @@\n         await db.execute('UPDATE orders SET status = %s WHERE id = %s', (status, order_id))\n-    log.info('order %s %s, %s cents', order_id, status, total, extra={'order_id': order_id, 'status': status})\n+    log.info('order %s is %s, %s cents', order_id, status, total, extra={'order_id': order_id, 'status': status})\n     if status == 'failed':",
+  "E5.1": "table order_lines, about 1035578 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1014530 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1012450 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up 42 seconds (healthy)",
+  "E6.2": "payments: running, Up About a minute (healthy)",
+  "E6.3": "db: running, Up 10 minutes (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "orders",
+    "kind": "code change",
+    "confidence": 90,
+    "explanation": "orders crashes since its new version.",
+    "evidence": [
+     "E2.1",
+     "E4.2"
+    ]
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 0.8
+}

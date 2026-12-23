@@ -1,0 +1,4 @@
+{
+ "why": "Written after reading all 25 AI answers against the sentences in NEW (run.py), which were fixed before the run. Only answers whose verdict changes are listed.",
+ "1-bad-prices/ai": [false, "As in checkpoint 7: wants a bigger column, never notices that the prices are wrong."]
+}

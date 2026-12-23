@@ -1,0 +1,282 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798044153.3,
+ "symptoms": {
+  "/orders failing": "16% of requests"
+ },
+ "diagnosis": {
+  "fix": "Restart the payments service and investigate why it crashed upon startup or shortly after deployment.",
+  "causes": [
+   {
+    "where": "payments",
+    "evidence": [
+     "E2.1",
+     "E5.2"
+    ],
+    "confidence": 100,
+    "explanation": "The payments service crashed and exited, causing requests from the orders service to fail with connection errors when trying to reach it.",
+    "kind": "service down"
+   }
+  ]
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 8 ms",
+  "E1.2": "orders /orders | before: 0.9 requests/s, 0% failing, typical 69 ms, slowest 5% over 147 ms | during: 0.8 requests/s, 75% failing, typical 71 ms, slowest 5% over 212 ms",
+  "E1.3": "orders /products | before: 2.9 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.9 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.9 requests/s, 0% failing, typical 58 ms, slowest 5% over 94 ms | during: almost no requests",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 15 times | for example: order 1014817: payments did not answer: ConnectError('[Errno -2] Name or service not known')",
+  "E2.2": "orders 1.0.0 ERROR | before: 0 times, during: 1 times | for example: order 1014802: payments did not answer: ConnectError('All connection attempts failed')",
+  "E3.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.5 ms typical in 13 | during: 2.9 ms typical in 17, 0 with errors | trace 861c308b80b3803252260c65498f3e3c",
+  "E4.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.2 ms typical in 13 | during: 1.4 ms typical in 17, 0 with errors | trace 861c308b80b3803252260c65498f3e3c",
+  "E4.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 37 | during: 0.3 ms typical in 16, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b",
+  "E4.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 15 | during: 0.6 ms typical in 8, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b",
+  "E4.5": "/orders > orders: POST | before: 53.6 ms typical in 15 | during: 5.5 ms typical in 8, 8 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b",
+  "E4.6": "/orders > orders: POST /orders | before: 59.8 ms typical in 15 | during: 14.6 ms typical in 8, 8 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b",
+  "E4.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 15 | during: 1.1 ms typical in 8, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b",
+  "E4.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 15 | during: 1.1 ms typical in 8, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b",
+  "E4.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.4 ms typical in 15 | during: never happened, 0 with errors | trace a755f8381571b9decb86cb00b61b082b",
+  "E4.10": "/orders > payments: POST /payments | before: 50.0 ms typical in 15 | during: never happened, 0 with errors | trace a755f8381571b9decb86cb00b61b082b",
+  "E4.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 15 | during: never happened, 0 with errors | trace a755f8381571b9decb86cb00b61b082b",
+  "E4.12": "/products > orders: GET /products | before: 2.0 ms typical in 32 | during: 1.9 ms typical in 35, 0 with errors | trace c19875be0afa9eaf4ce45fdd43578daf",
+  "E4.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 32 | during: 0.7 ms typical in 35, 0 with errors | trace c19875be0afa9eaf4ce45fdd43578daf",
+  "E5.1": "orders: running, Up 3 minutes (healthy)",
+  "E5.2": "payments: exited, Exited (0) 36 seconds ago",
+  "E5.3": "db: running, Up 3 minutes (healthy)",
+  "E6.1": "payments 1.0.0 INFO | before: 40 times, during: 1 times | for example: order 1014801: bank said paid",
+  "E6.2": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Finished server process [1]",
+  "E6.3": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Shutting down",
+  "E6.4": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Waiting for application shutdown.",
+  "E6.5": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Application shutdown complete."
+ },
+ "looks": [
+  {
+   "at": 1798044183.5,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798044183.5,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 2
+  },
+  {
+   "at": 1798044183.5,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 3
+  },
+  {
+   "at": 1798044185.1,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798044185.3,
+   "tool": "service_state",
+   "arguments": {},
+   "number": 5
+  },
+  {
+   "at": 1798044190.2,
+   "tool": "search_logs",
+   "arguments": {
+    "service": "payments"
+   },
+   "number": 6
+  }
+ ],
+ "started": 1798044173.5,
+ "turns": 4,
+ "tokens": 8115,
+ "seconds": 20.7,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 16% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_13788871130930411371"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3s9fIFu+gn7jCyzYQAtnrp2YV4svkmQBqhuPanZmEpzpNUYQYgrA4RW2JrXuzQor5XCl+0Vmyl1jg8ti2W/Dr7wGwnErlQQCMtFGKru1NU4ONZuQpFPvSTo//wdftTggmRrFOH0z+2mE9H5K8B4wrAOXrzgWwaphpD3zNv3EQGFoZFaQH9U1a5OK0DaNjZ+Q9RqOvct4eNJ9EUt3C0="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_13788871130930409712"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_13788871130930412149"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_13788871130930411371",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 8 ms\nE1.2  orders /orders | before: 0.9 requests/s, 0% failing, typical 69 ms, slowest 5% over 147 ms | during: 0.8 requests/s, 75% failing, typical 71 ms, slowest 5% over 212 ms\nE1.3  orders /products | before: 2.9 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.9 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.9 requests/s, 0% failing, typical 58 ms, slowest 5% over 94 ms | during: almost no requests"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_13788871130930409712",
+      "response": {
+       "result": "E2.1  orders 1.0.0 ERROR | before: 0 times, during: 15 times | for example: order 1014817: payments did not answer: ConnectError('[Errno -2] Name or service not known')\nE2.2  orders 1.0.0 ERROR | before: 0 times, during: 1 times | for example: order 1014802: payments did not answer: ConnectError('All connection attempts failed')"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_13788871130930412149",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_10133041650428142413"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3v3tNbA4M4zBDCoCcD/JF61hk2UojJ3mm96n92eeOyMGZmZWnXwOxuKBO68wQnAIqzkkb8M7vocH8NeHnMF+ZyKKl8xQHV/mDbDOyKZ7hrDbaSPNI5HCYd6Qr1OVLHK0VhPZotUTyr4vFfSMtpay6CC9JSBQhqDewkVFaQBoh0XYhaedwBt3aeohYYDw1+rkF/FkCzOOxmC+LjMM/A="
+    },
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_10133041650428143796"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_10133041650428142413",
+      "response": {
+       "result": "E4.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.5 ms typical in 13 | during: 2.9 ms typical in 17, 0 with errors | trace 861c308b80b3803252260c65498f3e3c\nE4.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.2 ms typical in 13 | during: 1.4 ms typical in 17, 0 with errors | trace 861c308b80b3803252260c65498f3e3c\nE4.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 37 | during: 0.3 ms typical in 16, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b\nE4.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 15 | during: 0.6 ms typical in 8, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b\nE4.5  /orders > orders: POST | before: 53.6 ms typical in 15 | during: 5.5 ms typical in 8, 8 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b\nE4.6  /orders > orders: POST /orders | before: 59.8 ms typical in 15 | during: 14.6 ms typical in 8, 8 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b\nE4.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 15 | during: 1.1 ms typical in 8, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b\nE4.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 15 | during: 1.1 ms typical in 8, 0 with errors | trace 7b7d03b031238a56edf4e84e673d9f6b\nE4.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.4 ms typical in 15 | during: never happened, 0 with errors | trace a755f8381571b9decb86cb00b61b082b\nE4.10  /orders > payments: POST /payments | before: 50.0 ms typical in 15 | during: never happened, 0 with errors | trace a755f8381571b9decb86cb00b61b082b\nE4.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 15 | during: never happened, 0 with errors | trace a755f8381571b9decb86cb00b61b082b\nE4.12  /products > orders: GET /products | before: 2.0 ms typical in 32 | during: 1.9 ms typical in 35, 0 with errors | trace c19875be0afa9eaf4ce45fdd43578daf\nE4.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 32 | during: 0.7 ms typical in 35, 0 with errors | trace c19875be0afa9eaf4ce45fdd43578daf"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_10133041650428143796",
+      "response": {
+       "result": "E5.1  orders: running, Up 3 minutes (healthy)\nE5.2  payments: exited, Exited (0) 36 seconds ago\nE5.3  db: running, Up 3 minutes (healthy)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "payments"
+      },
+      "id": "call_18014771815803060243"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3s3YlX7OHs1slLODZchZ41t8rtzaHfYHog0juJDrbiLfFROqgq5t9LTO+bEmHniaN5b03BxIJo+84F9gE8OeW47hrNep9pKGuhoKy9Q+E6GJMQfsl0dLhz9E6nkbeJLTMT6aAcb37Oe/h50MGQctVmzkcAzZinyWRRmvoTtx+miWDr/pNADgFWxbzP9B6OGBhimlbQRkEAQMjIQ7O0="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_18014771815803060243",
+      "response": {
+       "result": "E6.1  payments 1.0.0 INFO | before: 40 times, during: 1 times | for example: order 1014801: bank said paid\nE6.2  payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Finished server process [1]\nE6.3  payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Shutting down\nE6.4  payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Waiting for application shutdown.\nE6.5  payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: Application shutdown complete."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "fix": "Restart the payments service and investigate why it crashed upon startup or shortly after deployment.",
+       "causes": [
+        {
+         "where": "payments",
+         "evidence": [
+          "E2.1",
+          "E5.2"
+         ],
+         "confidence": 100,
+         "explanation": "The payments service crashed and exited, causing requests from the orders service to fail with connection errors when trying to reach it.",
+         "kind": "service down"
+        }
+       ]
+      },
+      "id": "call_14462925372327176511"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3shjzo9T5rD0jdoiNHMaR0CgwnnvSLPdwNTbgsWbdIvggo+naf1JYffMsUqKpdREFeg/hkz18CpeXjgL/A+fq9If26TiPm93CKlLflps28IQ+DkWR6fBtnTun3cfTLcy+TbeDCdagAANlPRC7WKxzrdG0cNLaKlYtmd540J5lnyrBvGQQo2ONb/7e/UAwWaViCcWrTMObG8KgJf3AU="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_14462925372327176511",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

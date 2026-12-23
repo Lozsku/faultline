@@ -1,0 +1,55 @@
+{
+ "symptoms": {
+  "/orders failing": "17% of requests"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.2 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.6 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.6 requests/s, 0% failing, typical 68 ms, slowest 5% over 211 ms | during: 1.0 requests/s, 81% failing, typical 56 ms, slowest 5% over 94 ms",
+  "E1.3": "orders /products | before: 3.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 3.5 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.5 requests/s, 0% failing, typical 56 ms, slowest 5% over 99 ms | during: 0.2 requests/s, 0% failing, typical 46 ms, slowest 5% over 72 ms",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 21 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.ReadOnlySqlTransaction: cannot execute INSERT in a read-only transaction",
+  "E2.2": "payments 1.0.0 INFO | before: 25 times, during: 3 times | for example: order 1015193: bank said paid",
+  "E2.3": "orders 1.0.0 INFO | before: 25 times, during: 3 times | for example: order 1015193 paid, 2966 cents",
+  "E2.4": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1015172: bank said declined",
+  "E2.5": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1015172 declined, 13419 cents",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.5 ms typical in 14 | during: 2.6 ms typical in 12, 0 with errors | trace 44e4eb29b7bde3c574b302e133c23cd0",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.1 ms typical in 14 | during: 1.2 ms typical in 12, 0 with errors | trace 44e4eb29b7bde3c574b302e133c23cd0",
+  "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.4 ms typical in 15 | during: never happened, 0 with errors | trace 5bf6083be772047f30aff72b4ff14560",
+  "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 6 | during: 1.1 ms typical in 8, 8 with errors | trace e65a850eab8b1278083b8e34dec10bc5",
+  "E3.5": "/orders > orders: POST | before: 61.7 ms typical in 6 | during: never happened, 0 with errors | trace 5bf6083be772047f30aff72b4ff14560",
+  "E3.6": "/orders > orders: POST /orders | before: 68.2 ms typical in 6 | during: 4.6 ms typical in 8, 8 with errors | trace e65a850eab8b1278083b8e34dec10bc5",
+  "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 6 | during: 1.0 ms typical in 8, 0 with errors | trace e65a850eab8b1278083b8e34dec10bc5",
+  "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.9 ms typical in 6 | during: never happened, 0 with errors | trace 5bf6083be772047f30aff72b4ff14560",
+  "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.2 ms typical in 6 | during: never happened, 0 with errors | trace 5bf6083be772047f30aff72b4ff14560",
+  "E3.10": "/orders > payments: POST /payments | before: 59.7 ms typical in 6 | during: never happened, 0 with errors | trace 5bf6083be772047f30aff72b4ff14560",
+  "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 6 | during: never happened, 0 with errors | trace 5bf6083be772047f30aff72b4ff14560",
+  "E3.12": "/products > orders: GET /products | before: 1.9 ms typical in 40 | during: 2.1 ms typical in 40, 0 with errors | trace 5ff19d0effb0fa4c08accd4747004d7f",
+  "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 40 | during: 0.8 ms typical in 40, 0 with errors | trace 5ff19d0effb0fa4c08accd4747004d7f",
+  "E4.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E5.1": "table order_lines, about 1037180 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1015193 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1012993 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up About a minute (healthy)",
+  "E6.2": "payments: running, Up 9 minutes (healthy)",
+  "E6.3": "db: running, Up 12 minutes (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "orders",
+    "kind": "unknown",
+    "confidence": 40,
+    "explanation": "orders crashes, though nothing was deployed.",
+    "evidence": [
+     "E2.1"
+    ]
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 0.9
+}

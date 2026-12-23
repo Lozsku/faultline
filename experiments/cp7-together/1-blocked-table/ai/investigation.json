@@ -1,0 +1,273 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798042204.1,
+ "symptoms": {
+  "/orders failing": "21% of requests"
+ },
+ "diagnosis": {
+  "fix": "Investigate and resolve the database locks and blocked queries to allow the payments service to acquire connections and process requests.",
+  "causes": [
+   {
+    "evidence": [
+     "E2.2",
+     "E5.1",
+     "E5.4",
+     "E6.1"
+    ],
+    "explanation": "The database is experiencing statement timeouts and lock contention, preventing the payments service from acquiring database connections from the pool. As a result, requests to /payments time out, causing the orders service to fail when trying to process new orders.",
+    "where": "database",
+    "confidence": 95,
+    "kind": "lock or blocked query"
+   }
+  ]
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 58 ms, slowest 5% over 138 ms | during: 0.6 requests/s, 100% failing, too few successes to time",
+  "E1.3": "orders /products | before: 3.4 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.7 requests/s, 0% failing, typical 51 ms, slowest 5% over 134 ms | during: almost no requests",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 17 times | for example: order 1013557: payments did not answer: ReadTimeout('')",
+  "E2.2": "payments 1.0.0 ERROR | before: 0 times, during: 5 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec",
+  "E3.1": "payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 17 | during: 2.4 ms typical in 15, 0 with errors | trace 9e7eb9607c8385bd446cd729516c7b1a",
+  "E4.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.0 ms typical in 17 | during: 1.2 ms typical in 15, 0 with errors | trace 9e7eb9607c8385bd446cd729516c7b1a",
+  "E4.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.4 ms typical in 19 | during: 0.2 ms typical in 15, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E4.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.7 ms typical in 9 | during: 0.5 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E4.5": "/orders > orders: POST | before: 36.2 ms typical in 9 | during: 2006.4 ms typical in 6, 6 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E4.6": "/orders > orders: POST /orders | before: 42.0 ms typical in 9 | during: 2014.9 ms typical in 6, 6 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E4.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 9 | during: 0.9 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E4.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 9 | during: 1.0 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E4.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.2 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da",
+  "E4.10": "/orders > payments: POST /payments | before: 34.3 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da",
+  "E4.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.2 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da",
+  "E4.12": "/products > orders: GET /products | before: 2.0 ms typical in 34 | during: 1.8 ms typical in 39, 0 with errors | trace 472082d0d822c2ded66bcd55fe04fdc",
+  "E4.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 34 | during: 0.7 ms typical in 39, 0 with errors | trace 472082d0d822c2ded66bcd55fe04fdc",
+  "E5.1": "table could not be read: ERROR:  canceling statement due to statement timeout",
+  "E5.2": "connections: 12 active",
+  "E5.3": "connections: 10 idle",
+  "E5.4": "waiting for a lock: 10",
+  "E6.1": "payments 1.0.0 ERROR | before: 0 times, during: 5 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec",
+  "E6.2": "payments 1.0.0 INFO | before: 30 times, during: 0 times | for example: order 1013534: bank said paid"
+ },
+ "looks": [
+  {
+   "at": 1798042230.2,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798042230.2,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 2
+  },
+  {
+   "at": 1798042230.2,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 3
+  },
+  {
+   "at": 1798042230.6,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798042235.8,
+   "tool": "database_state",
+   "arguments": {},
+   "number": 5
+  },
+  {
+   "at": 1798042235.8,
+   "tool": "search_logs",
+   "arguments": {
+    "service": "payments"
+   },
+   "number": 6
+  }
+ ],
+ "started": 1798042224.3,
+ "turns": 3,
+ "tokens": 6622,
+ "seconds": 12.8,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 21% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_9535461223174358665"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3tiPJEV/gz32CKvtUgeo3j/kCHohhLd6r2iYE0RevYzeqYX2kA/r7UJlCapTW+C7ftor5UMWY2SHVsyBeJD+aku0L5Gwd2ml2qstglPx3J2ezip+0fI9QMgTcx0cD7klqpIyUk7cKcDweUucFIut7GTjxnBvFMuduuqRPV2JKz7FXwjSW/lWY04Cof1taFGjiDiDddH+qcj1O3z8ao="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_9535461223174357504"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_9535461223174360439"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_9535461223174359278"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_9535461223174358665",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.7 requests/s, 0% failing, typical 58 ms, slowest 5% over 138 ms | during: 0.6 requests/s, 100% failing, too few successes to time\nE1.3  orders /products | before: 3.4 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.7 requests/s, 0% failing, typical 51 ms, slowest 5% over 134 ms | during: almost no requests"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_9535461223174357504",
+      "response": {
+       "result": "E2.1  orders 1.0.0 ERROR | before: 0 times, during: 17 times | for example: order 1013557: payments did not answer: ReadTimeout('')\nE2.2  payments 1.0.0 ERROR | before: 0 times, during: 5 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_9535461223174360439",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_9535461223174359278",
+      "response": {
+       "result": "E4.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 17 | during: 2.4 ms typical in 15, 0 with errors | trace 9e7eb9607c8385bd446cd729516c7b1a\nE4.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.0 ms typical in 17 | during: 1.2 ms typical in 15, 0 with errors | trace 9e7eb9607c8385bd446cd729516c7b1a\nE4.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.4 ms typical in 19 | during: 0.2 ms typical in 15, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b\nE4.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.7 ms typical in 9 | during: 0.5 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b\nE4.5  /orders > orders: POST | before: 36.2 ms typical in 9 | during: 2006.4 ms typical in 6, 6 with errors | trace 9ba2f4417034e58491973c69886c8f7b\nE4.6  /orders > orders: POST /orders | before: 42.0 ms typical in 9 | during: 2014.9 ms typical in 6, 6 with errors | trace 9ba2f4417034e58491973c69886c8f7b\nE4.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 9 | during: 0.9 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b\nE4.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 9 | during: 1.0 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b\nE4.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.2 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da\nE4.10  /orders > payments: POST /payments | before: 34.3 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da\nE4.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.2 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da\nE4.12  /products > orders: GET /products | before: 2.0 ms typical in 34 | during: 1.8 ms typical in 39, 0 with errors | trace 472082d0d822c2ded66bcd55fe04fdc\nE4.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 34 | during: 0.7 ms typical in 39, 0 with errors | trace 472082d0d822c2ded66bcd55fe04fdc"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_11670078286284399739"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3tHa0aJF+sk8rpwAaMxxxMs08M00mMN1wi653R6qJ8VGxi2e74zQZj7p7+SQITw3KVnKkpDssg75MF/iiLaEaHHB46AZA6X3nlUOdheEYkpoC8Ir/2tykMUTTHrdIfeWkBnI5kyneHrA/b0qHw98XhiORKhbeZS/o+P4zxnqn+zekSnbTsTgohv5hRP3AUm1cIhsaLu0NCrQwBKa8A="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "payments"
+      },
+      "id": "call_11670078286284399928"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_11670078286284399739",
+      "response": {
+       "result": "E5.1  table could not be read: ERROR:  canceling statement due to statement timeout\nE5.2  connections: 12 active\nE5.3  connections: 10 idle\nE5.4  waiting for a lock: 10"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_11670078286284399928",
+      "response": {
+       "result": "E6.1  payments 1.0.0 ERROR | before: 0 times, during: 5 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec\nE6.2  payments 1.0.0 INFO | before: 30 times, during: 0 times | for example: order 1013534: bank said paid"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "fix": "Investigate and resolve the database locks and blocked queries to allow the payments service to acquire connections and process requests.",
+       "causes": [
+        {
+         "evidence": [
+          "E2.2",
+          "E5.1",
+          "E5.4",
+          "E6.1"
+         ],
+         "explanation": "The database is experiencing statement timeouts and lock contention, preventing the payments service from acquiring database connections from the pool. As a result, requests to /payments time out, causing the orders service to fail when trying to process new orders.",
+         "where": "database",
+         "confidence": 95,
+         "kind": "lock or blocked query"
+        }
+       ]
+      },
+      "id": "call_578534050780421253"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3troeP3LF8Pj4pelh/N9ZpA7KGVr2X4MCdEzWoAEvJ9vFHLlFFK7RgZkulF3QS31aR3gxz2qA9T8StJpX5S+iLhH9BSJFx9boDBHzERhSGTNN0jyORmlAWUkxhywcNejOIoqTOCT+MWxzr9Mz/MP4cdZxwprsYklWOWrI9lkfUo9U0mWzTtCzdYhIHvs4yXN36K8bIswSqEsKaZn+I="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_578534050780421253",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

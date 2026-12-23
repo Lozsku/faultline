@@ -1,0 +1,285 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798043356.7,
+ "symptoms": {
+  "/orders failing": "40% of requests"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "orders",
+    "confidence": 100,
+    "kind": "configuration",
+    "evidence": [
+     "E2.1",
+     "E4.10"
+    ],
+    "explanation": "The orders service is trying to connect to the payments service using a hostname or service name that cannot be resolved (Name or service not known), causing POST /payments calls to fail and returning 500 errors to customers."
+   },
+   {
+    "kind": "code change",
+    "explanation": "A recent deployment to the payments service occurred just before the incident, which may have introduced a networking or DNS registration issue causing it to be unreachable by the orders service.",
+    "where": "payments",
+    "confidence": 90,
+    "evidence": [
+     "E3.1"
+    ]
+   }
+  ],
+  "fix": "Check the DNS configuration or service discovery setup between the orders and payments services, and verify that the payments service is reachable at the expected hostname/port."
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.5 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 62 ms, slowest 5% over 200 ms | during: 0.6 requests/s, 100% failing, too few successes to time",
+  "E1.3": "orders /products | before: 3.0 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.6 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 51 ms, slowest 5% over 97 ms | during: almost no requests",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 16 times | for example: order 1014288: payments did not answer: ConnectError('[Errno -2] Name or service not known')",
+  "E3.1": "payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 15 | during: 1.8 ms typical in 19, 0 with errors | trace 4fa242503bb95483dc820c128f3c33bf",
+  "E4.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.1 ms typical in 15 | during: 1.1 ms typical in 19, 0 with errors | trace 4fa242503bb95483dc820c128f3c33bf",
+  "E4.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 25 | during: 0.2 ms typical in 15, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E4.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 10 | during: 0.8 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E4.5": "/orders > orders: POST | before: 47.3 ms typical in 10 | during: 4.6 ms typical in 6, 6 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E4.6": "/orders > orders: POST /orders | before: 57.4 ms typical in 10 | during: 14.4 ms typical in 6, 6 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E4.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.8 ms typical in 10 | during: 1.2 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E4.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 10 | during: 1.3 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E4.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.3 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8",
+  "E4.10": "/orders > payments: POST /payments | before: 45.6 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8",
+  "E4.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8",
+  "E4.12": "/products > orders: GET /products | before: 2.1 ms typical in 35 | during: 1.8 ms typical in 35, 0 with errors | trace 4c19911201786a0b5638f06314ca0e5b",
+  "E4.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 35 | during: 0.8 ms typical in 35, 0 with errors | trace 4c19911201786a0b5638f06314ca0e5b",
+  "E5.1": "orders: running, Up 34 seconds (healthy)",
+  "E5.2": "payments: running, Up 3 minutes (healthy)",
+  "E5.3": "db: running, Up 5 minutes (healthy)",
+  "E6.1": "payments 1.0.0 INFO | before: 33 times, during: 0 times | for example: order 1014269: bank said paid",
+  "E6.2": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014258: bank said declined"
+ },
+ "looks": [
+  {
+   "at": 1798043377.8,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798043377.8,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 2
+  },
+  {
+   "at": 1798043377.8,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 3
+  },
+  {
+   "at": 1798043379.7,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798043379.7,
+   "tool": "service_state",
+   "arguments": {},
+   "number": 5
+  },
+  {
+   "at": 1798043379.7,
+   "tool": "search_logs",
+   "arguments": {
+    "service": "payments"
+   },
+   "number": 6
+  }
+ ],
+ "started": 1798043376.9,
+ "turns": 3,
+ "tokens": 5290,
+ "seconds": 9.2,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders failing: 40% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_4093573721664112225"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3uxlg9W8XDsVdjSDoz+xFUOjAhEDcxbSzfIfvwjcQzMm8zODMpQ5X9/t9OJs0xpy2BqFQ2wAcILFanbV8NMuwF8dnuqPpEtuXrAkXqQ1V5eIJLTPFWADfu/M7bJAtFzKFHZZt43gtG7EMHLwuMBppFmkB93fRuGH9wGn1ZaeHkya0t9Nuk4MhsJkf7iVPwwdmQQl6rTxxIHK7YvdQ=="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_4093573721664113706"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_4093573721664111091"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_4093573721664112225",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.5 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.7 requests/s, 0% failing, typical 62 ms, slowest 5% over 200 ms | during: 0.6 requests/s, 100% failing, too few successes to time\nE1.3  orders /products | before: 3.0 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.6 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.8 requests/s, 0% failing, typical 51 ms, slowest 5% over 97 ms | during: almost no requests"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_4093573721664113706",
+      "response": {
+       "result": "E2.1  orders 1.0.0 ERROR | before: 0 times, during: 16 times | for example: order 1014288: payments did not answer: ConnectError('[Errno -2] Name or service not known')"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_4093573721664111091",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_9297970011348667141"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3uAQD2HLho28Job0a2s62CizTejrIX1Z3rxuK/kAQFOYiKQ5YjPruX6mZjNg8EqLtdSStID9NPRUuraP92Y0m4UtYIe1yeG0MQZB9jkwbqH+eIoRr2h0o8fyWka8yQaot5pYgRf1J6ardVcQLNlwXcksLB1MesuoGf/ROW73KjEeCAsKqIxEKUeVVa4nff1ZhfYyC9g4zOP7y1N1w=="
+    },
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_9297970011348665342"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "payments"
+      },
+      "id": "call_9297970011348667639"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_9297970011348667141",
+      "response": {
+       "result": "E4.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 15 | during: 1.8 ms typical in 19, 0 with errors | trace 4fa242503bb95483dc820c128f3c33bf\nE4.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.1 ms typical in 15 | during: 1.1 ms typical in 19, 0 with errors | trace 4fa242503bb95483dc820c128f3c33bf\nE4.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 25 | during: 0.2 ms typical in 15, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247\nE4.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 10 | during: 0.8 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247\nE4.5  /orders > orders: POST | before: 47.3 ms typical in 10 | during: 4.6 ms typical in 6, 6 with errors | trace d7150af12e1cd5e5ffe34f71abe11247\nE4.6  /orders > orders: POST /orders | before: 57.4 ms typical in 10 | during: 14.4 ms typical in 6, 6 with errors | trace d7150af12e1cd5e5ffe34f71abe11247\nE4.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.8 ms typical in 10 | during: 1.2 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247\nE4.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 10 | during: 1.3 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247\nE4.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.3 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8\nE4.10  /orders > payments: POST /payments | before: 45.6 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8\nE4.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8\nE4.12  /products > orders: GET /products | before: 2.1 ms typical in 35 | during: 1.8 ms typical in 35, 0 with errors | trace 4c19911201786a0b5638f06314ca0e5b\nE4.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 35 | during: 0.8 ms typical in 35, 0 with errors | trace 4c19911201786a0b5638f06314ca0e5b"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_9297970011348665342",
+      "response": {
+       "result": "E5.1  orders: running, Up 34 seconds (healthy)\nE5.2  payments: running, Up 3 minutes (healthy)\nE5.3  db: running, Up 5 minutes (healthy)"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_9297970011348667639",
+      "response": {
+       "result": "E6.1  payments 1.0.0 INFO | before: 33 times, during: 0 times | for example: order 1014269: bank said paid\nE6.2  payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014258: bank said declined"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "causes": [
+        {
+         "where": "orders",
+         "confidence": 100,
+         "kind": "configuration",
+         "evidence": [
+          "E2.1",
+          "E4.10"
+         ],
+         "explanation": "The orders service is trying to connect to the payments service using a hostname or service name that cannot be resolved (Name or service not known), causing POST /payments calls to fail and returning 500 errors to customers."
+        },
+        {
+         "kind": "code change",
+         "explanation": "A recent deployment to the payments service occurred just before the incident, which may have introduced a networking or DNS registration issue causing it to be unreachable by the orders service.",
+         "where": "payments",
+         "confidence": 90,
+         "evidence": [
+          "E3.1"
+         ]
+        }
+       ],
+       "fix": "Check the DNS configuration or service discovery setup between the orders and payments services, and verify that the payments service is reachable at the expected hostname/port."
+      },
+      "id": "call_14069602035733617446"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3tB0qnl7ux8PdQv0CmRgBCpWdAwv0JyiU+aelwyDHwcHMtbUZB/tWW5eKlk4qG3TozC6VktDca7rinYvTxTJRSPX7kRzuxn/A2+J76ZD9wIx31arws4fptzLqfZCcOVqmRtw7G44MrDQkc0X70vvHCDBJ+legYkmOQILIWPQuwA38UnJxLRQ61Lr+NnJnL9KZvXp8VIqPZYAvOj3Q=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_14069602035733617446",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

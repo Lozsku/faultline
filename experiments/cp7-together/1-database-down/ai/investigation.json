@@ -1,0 +1,348 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798043024.6,
+ "symptoms": {
+  "/products failing": "13% of requests",
+  "/customers/{customer_id}/orders failing": "43% of requests",
+  "/orders failing": "60% of requests"
+ },
+ "diagnosis": {
+  "fix": "Restart the database service 'db' and check its logs to determine why it shut down.",
+  "causes": [
+   {
+    "where": "database",
+    "kind": "service down",
+    "explanation": "The database service 'db' crashed and exited, causing connection pool timeouts and request failures across all endpoints in the orders service.",
+    "confidence": 100,
+    "evidence": [
+     "E4.1",
+     "E6.3",
+     "E7.3"
+    ]
+   }
+  ]
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 0.9 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 0.9 requests/s, 74% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 67 ms, slowest 5% over 126 ms | during: 0.3 requests/s, 100% failing, too few successes to time",
+  "E1.3": "orders /products | before: 2.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.5 requests/s, 85% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 59 ms, slowest 5% over 122 ms | during: almost no requests",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 74 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec",
+  "E2.2": "orders 1.0.0 ERROR | before: 0 times, during: 10 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.AdminShutdown: terminating connection due to administrator command",
+  "E3.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.1": "table could not be read: service \"db\" is not running",
+  "E4.2": "connections: could not be read: service \"db\" is not running",
+  "E4.3": "waiting for a lock: could not be read: service \"db\" is not running",
+  "E5.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.4 ms typical in 9 | during: 5002.7 ms typical in 17, 11 with errors | trace 8969e9319a0e1eb65eca5887db3a86ee",
+  "E5.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.1 ms typical in 9 | during: 0.7 ms typical in 8, 2 with errors | trace 8969e9319a0e1eb65eca5887db3a86ee",
+  "E5.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 23 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.5": "/orders > orders: POST | before: 64.2 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.6": "/orders > orders: POST /orders | before: 72.2 ms typical in 9 | during: 5005.1 ms typical in 7, 7 with errors | trace 8a4ea9e617e93bfaa1728aa13e1fba17",
+  "E5.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.7 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.4 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.10": "/orders > payments: POST /payments | before: 62.0 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c",
+  "E5.12": "/products > orders: GET /products | before: 1.8 ms typical in 42 | during: 2504.3 ms typical in 36, 26 with errors | trace 61182780f681281b13b7098378765ebf",
+  "E5.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.6 ms typical in 42 | during: 0.6 ms typical in 18, 8 with errors | trace 61182780f681281b13b7098378765ebf",
+  "E6.1": "orders: running, Up 4 minutes (healthy)",
+  "E6.2": "payments: running, Up 3 minutes (healthy)",
+  "E6.3": "db: exited, Exited (0) 35 seconds ago",
+  "E7.1": "orders 1.0.0 ERROR | before: 0 times, during: 74 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec",
+  "E7.2": "orders 1.0.0 ERROR | before: 0 times, during: 10 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.AdminShutdown: terminating connection due to administrator command",
+  "E7.3": "orders 1.0.0 WARN | before: 0 times, during: 48 times | for example: error connecting in 'pool-1': failed to resolve host 'db': [Errno -2] Name or service not known",
+  "E7.4": "orders 1.0.0 WARN | before: 0 times, during: 2 times | for example: error connecting in 'pool-1': connection failed: connection to server at \"172.19.0.3\", port 5432 failed: FATAL:  the database system is shutting down",
+  "E7.5": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a8dd6a0>",
+  "E7.6": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b7657c0>",
+  "E7.7": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b75c1d0>",
+  "E7.8": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b7644d0>",
+  "E7.9": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a8dd700>",
+  "E7.10": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95b6b0>",
+  "E7.11": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95b920>",
+  "E7.12": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95ad20>",
+  "E7.13": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95bd10>",
+  "E7.14": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b765400>",
+  "E7.15": "orders 1.0.0 INFO | before: 32 times, during: 0 times | for example: order 1014062 paid, 49299 cents",
+  "E8.1": "payments 1.0.0 INFO | before: 32 times, during: 0 times | for example: order 1014062: bank said paid"
+ },
+ "looks": [
+  {
+   "at": 1798043048.8,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798043048.9,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 2
+  },
+  {
+   "at": 1798043048.9,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 3
+  },
+  {
+   "at": 1798043055.8,
+   "tool": "database_state",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798043056.3,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 5
+  },
+  {
+   "at": 1798043056.4,
+   "tool": "service_state",
+   "arguments": {},
+   "number": 6
+  },
+  {
+   "at": 1798043065.8,
+   "tool": "search_logs",
+   "arguments": {
+    "service": "orders"
+   },
+   "number": 7
+  },
+  {
+   "at": 1798043065.8,
+   "tool": "search_logs",
+   "arguments": {
+    "service": "payments"
+   },
+   "number": 8
+  }
+ ],
+ "started": 1798043044.8,
+ "turns": 4,
+ "tokens": 9474,
+ "seconds": 22.2,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /products failing: 13% of requests; /customers/{customer_id}/orders failing: 43% of requests; /orders failing: 60% of requests"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_11943706467358033496"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3sANKPuwJPq3IkVLznDA1Fh3wZFgPwBDjIPYlF654y65dwRFJHyNwNLQfxkzWlGRm20dXmFpJGe6LbFO4szfR4TzCFteQVhK0F8/Au8FmrDLHJr9yD8ZPkVl4sO4s9yNJN2mAeW1+FhPiKTwQw/7heTovMO3lKyfrUqNJckxjkaooRi2OGZmy84x5PquWWOgpSPMlWdh3rYmzJdVQo="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_11943706467358034877"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_11943706467358032162"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_11943706467358033496",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 0.9 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 0.9 requests/s, 74% failing, typical 2 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.7 requests/s, 0% failing, typical 67 ms, slowest 5% over 126 ms | during: 0.3 requests/s, 100% failing, too few successes to time\nE1.3  orders /products | before: 2.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.5 requests/s, 85% failing, typical 2 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.8 requests/s, 0% failing, typical 59 ms, slowest 5% over 122 ms | during: almost no requests"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_11943706467358034877",
+      "response": {
+       "result": "E2.1  orders 1.0.0 ERROR | before: 0 times, during: 74 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec\nE2.2  orders 1.0.0 ERROR | before: 0 times, during: 10 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.AdminShutdown: terminating connection due to administrator command"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_11943706467358032162",
+      "response": {
+       "result": "E3.1  payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_13594595178170056077"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3t+d8E4vH2cQ1nAVV6NPfUb1MMeSsGx1j8tn0h+tCzXiHg+1irMvn0VQL1gIaCcvsvPAWfkjcwG9funKHP8IwyJNWN/F0/ZwPlZbxxrNW3n8SlG/akTAfE0lFjPRflIDpl4ASBY08wZMYz6C2iX0PPA9BBM8DOdKU29507glYAMkavB6h8+hfaJ0INo1loE6S4GjG0AWQ3+k8x3SAs="
+    },
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_13594595178170056654"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_13594595178170053135"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_13594595178170056077",
+      "response": {
+       "result": "E4.1  table could not be read: service \"db\" is not running\nE4.2  connections: could not be read: service \"db\" is not running\nE4.3  waiting for a lock: could not be read: service \"db\" is not running"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_13594595178170056654",
+      "response": {
+       "result": "E5.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.4 ms typical in 9 | during: 5002.7 ms typical in 17, 11 with errors | trace 8969e9319a0e1eb65eca5887db3a86ee\nE5.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.1 ms typical in 9 | during: 0.7 ms typical in 8, 2 with errors | trace 8969e9319a0e1eb65eca5887db3a86ee\nE5.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 23 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.5  /orders > orders: POST | before: 64.2 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.6  /orders > orders: POST /orders | before: 72.2 ms typical in 9 | during: 5005.1 ms typical in 7, 7 with errors | trace 8a4ea9e617e93bfaa1728aa13e1fba17\nE5.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.7 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.4 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.10  /orders > payments: POST /payments | before: 62.0 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 9 | during: never happened, 0 with errors | trace 6528a4969d0165a109693c1cf18a645c\nE5.12  /products > orders: GET /products | before: 1.8 ms typical in 42 | during: 2504.3 ms typical in 36, 26 with errors | trace 61182780f681281b13b7098378765ebf\nE5.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.6 ms typical in 42 | during: 0.6 ms typical in 18, 8 with errors | trace 61182780f681281b13b7098378765ebf"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_13594595178170053135",
+      "response": {
+       "result": "E6.1  orders: running, Up 4 minutes (healthy)\nE6.2  payments: running, Up 3 minutes (healthy)\nE6.3  db: exited, Exited (0) 35 seconds ago"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "orders"
+      },
+      "id": "call_11290916752422607051"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3vC4nMTXSec9WXrbfDLpvspzuIg9huFWDlVo8yc84sNuokcqZSusASxI81zZVyr4LZW+bMlFQ78YjtWgUlkSoHaKA/gM1Xdrrd4JyrB/Rj1aMtippiLxrewOasf8AR81p7pQ1fyvs0L/wMjqRQfxHYubQVGK0A31GWh5rGWSEdXzPZAXcb/3HDV4344AEKWHYjwinoJ82QXcx/IPfE="
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "service": "payments"
+      },
+      "id": "call_11290916752422605168"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_11290916752422607051",
+      "response": {
+       "result": "E7.1  orders 1.0.0 ERROR | before: 0 times, during: 74 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec\nE7.2  orders 1.0.0 ERROR | before: 0 times, during: 10 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.AdminShutdown: terminating connection due to administrator command\nE7.3  orders 1.0.0 WARN | before: 0 times, during: 48 times | for example: error connecting in 'pool-1': failed to resolve host 'db': [Errno -2] Name or service not known\nE7.4  orders 1.0.0 WARN | before: 0 times, during: 2 times | for example: error connecting in 'pool-1': connection failed: connection to server at \"172.19.0.3\", port 5432 failed: FATAL:  the database system is shutting down\nE7.5  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a8dd6a0>\nE7.6  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b7657c0>\nE7.7  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b75c1d0>\nE7.8  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b7644d0>\nE7.9  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a8dd700>\nE7.10  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95b6b0>\nE7.11  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95b920>\nE7.12  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95ad20>\nE7.13  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45a95bd10>\nE7.14  orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xfad45b765400>\nE7.15  orders 1.0.0 INFO | before: 32 times, during: 0 times | for example: order 1014062 paid, 49299 cents"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_11290916752422605168",
+      "response": {
+       "result": "E8.1  payments 1.0.0 INFO | before: 32 times, during: 0 times | for example: order 1014062: bank said paid"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "fix": "Restart the database service 'db' and check its logs to determine why it shut down.",
+       "causes": [
+        {
+         "where": "database",
+         "kind": "service down",
+         "explanation": "The database service 'db' crashed and exited, causing connection pool timeouts and request failures across all endpoints in the orders service.",
+         "confidence": 100,
+         "evidence": [
+          "E4.1",
+          "E6.3",
+          "E7.3"
+         ]
+        }
+       ]
+      },
+      "id": "call_17054288660620033618"
+     },
+     "thoughtSignature": "EqQBCqEBAVjVB3vjX5y+obj4GkzUqk8rkAXPLo9Z9flLK/WnvkkH87ISbIwUcu2DBNKxUKycnXBiEExLZzrjR9KWdqT2Jy0QahDlSERGWGsO3A3gAldff0pZjU1WU8/9ciOBKOuFN/QiiMiYBlfaTAo7VEcs7MSRDRfjMrDelbmJs6UkiLh3PZev7yKtNQ7sCQLOUNCczPvHkun2PycMDH35YI202VM="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_17054288660620033618",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

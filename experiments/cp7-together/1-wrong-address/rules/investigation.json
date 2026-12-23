@@ -1,0 +1,56 @@
+{
+ "symptoms": {
+  "/orders failing": "40% of requests"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.5 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.1 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 62 ms, slowest 5% over 200 ms | during: 0.6 requests/s, 100% failing, too few successes to time",
+  "E1.3": "orders /products | before: 3.0 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 2.6 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 51 ms, slowest 5% over 97 ms | during: almost no requests",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 16 times | for example: order 1014288: payments did not answer: ConnectError('[Errno -2] Name or service not known')",
+  "E2.2": "orders 1.0.0 INFO | before: 0 times, during: 16 times | for example: order 1014288 failed, 12734 cents",
+  "E2.3": "payments 1.0.0 INFO | before: 33 times, during: 0 times | for example: order 1014269: bank said paid",
+  "E2.4": "orders 1.0.0 INFO | before: 33 times, during: 0 times | for example: order 1014269 paid, 10994 cents",
+  "E2.5": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014258: bank said declined",
+  "E2.6": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1014258 declined, 6391 cents",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 15 | during: 1.8 ms typical in 19, 0 with errors | trace 4fa242503bb95483dc820c128f3c33bf",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.1 ms typical in 15 | during: 1.1 ms typical in 19, 0 with errors | trace 4fa242503bb95483dc820c128f3c33bf",
+  "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 25 | during: 0.2 ms typical in 15, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 10 | during: 0.8 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E3.5": "/orders > orders: POST | before: 47.3 ms typical in 10 | during: 4.6 ms typical in 6, 6 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E3.6": "/orders > orders: POST /orders | before: 57.4 ms typical in 10 | during: 14.4 ms typical in 6, 6 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.8 ms typical in 10 | during: 1.2 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 10 | during: 1.3 ms typical in 6, 0 with errors | trace d7150af12e1cd5e5ffe34f71abe11247",
+  "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.3 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8",
+  "E3.10": "/orders > payments: POST /payments | before: 45.6 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8",
+  "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 10 | during: never happened, 0 with errors | trace 37810632c9414bdf6264fb576b61daf8",
+  "E3.12": "/products > orders: GET /products | before: 2.1 ms typical in 35 | during: 1.8 ms typical in 35, 0 with errors | trace 4c19911201786a0b5638f06314ca0e5b",
+  "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 35 | during: 0.8 ms typical in 35, 0 with errors | trace 4c19911201786a0b5638f06314ca0e5b",
+  "E4.1": "payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E5.1": "table order_lines, about 1035010 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1014288 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1012216 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up 32 seconds (healthy)",
+  "E6.2": "payments: running, Up 3 minutes (healthy)",
+  "E6.3": "db: running, Up 5 minutes (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "payments",
+    "kind": "unknown",
+    "confidence": 40,
+    "explanation": "payments does not answer.",
+    "evidence": [
+     "E2.1"
+    ]
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 0.9
+}

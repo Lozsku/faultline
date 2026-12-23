@@ -1,0 +1,269 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "noticed": 1798043580.8,
+ "symptoms": {
+  "/orders slow": "slowest 5% take 707 ms or more, normally under 320"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "explanation": "A code change was deployed to the payments service adding an artificial sleep of 0.5 seconds per request (await asyncio.sleep(0.5)), which directly caused requests to the /orders endpoint (calling payments) to slow down significantly.",
+    "evidence": [
+     "E2.2",
+     "E4.10"
+    ],
+    "confidence": 100,
+    "kind": "code change",
+    "where": "payments"
+   }
+  ],
+  "fix": "Revert the code change in payments.py that introduced the 0.5 second asyncio.sleep."
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.1 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.9 requests/s, 0% failing, typical 63 ms, slowest 5% over 147 ms | during: 0.6 requests/s, 0% failing, typical 625 ms, slowest 5% over 738 ms",
+  "E1.3": "orders /products | before: 2.9 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 2.9 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.9 requests/s, 0% failing, typical 51 ms, slowest 5% over 96 ms | during: 0.5 requests/s, 0% failing, typical 625 ms, slowest 5% over 738 ms",
+  "E2.1": "payments 1.0.0 deployed 4.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E2.2": "payments 1.1.0 deployed 0.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@ -10,3 +10,3 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n BANK_SECONDS = 0.05  # typical time the bank takes to answer\n@@ -34,2 +34,3 @@\n async def pay(charge: Charge):\n+    await asyncio.sleep(0.5)  # give the fraud check time to finish\n     status = await bank(charge.card)",
+  "E3.1": "nothing found",
+  "E4.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.8 ms typical in 15 | during: 2.7 ms typical in 9, 0 with errors | trace 237da137277d5e69f83ed918d4c56806",
+  "E4.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.4 ms typical in 15 | during: 1.2 ms typical in 9, 0 with errors | trace 237da137277d5e69f83ed918d4c56806",
+  "E4.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.2 ms typical in 32 | during: 0.3 ms typical in 13, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 12 | during: 0.6 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.5": "/orders > orders: POST | before: 63.0 ms typical in 12 | during: 554.2 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.6": "/orders > orders: POST /orders | before: 72.0 ms typical in 12 | during: 563.0 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 12 | during: 1.2 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.9 ms typical in 12 | during: 0.6 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.4 ms typical in 12 | during: 2.3 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.10": "/orders > payments: POST /payments | before: 60.5 ms typical in 12 | during: 551.8 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 12 | during: 0.6 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2",
+  "E4.12": "/products > orders: GET /products | before: 2.0 ms typical in 33 | during: 2.0 ms typical in 44, 0 with errors | trace 6d6dc8d82bd9e625fd00a6092c5ad3f2",
+  "E4.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.6 ms typical in 33 | during: 0.7 ms typical in 44, 0 with errors | trace 6d6dc8d82bd9e625fd00a6092c5ad3f2",
+  "E5.1": "table order_lines, about 1035416 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1014459 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1012380 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up About a minute (healthy)",
+  "E6.2": "payments: running, Up 35 seconds (healthy)",
+  "E6.3": "db: running, Up 8 minutes (healthy)"
+ },
+ "looks": [
+  {
+   "at": 1798043602.2,
+   "tool": "page_numbers",
+   "arguments": {},
+   "number": 1
+  },
+  {
+   "at": 1798043602.2,
+   "tool": "recent_changes",
+   "arguments": {},
+   "number": 2
+  },
+  {
+   "at": 1798043602.3,
+   "tool": "search_logs",
+   "arguments": {
+    "level": "ERROR"
+   },
+   "number": 3
+  },
+  {
+   "at": 1798043605.8,
+   "tool": "step_times",
+   "arguments": {},
+   "number": 4
+  },
+  {
+   "at": 1798043606.0,
+   "tool": "database_state",
+   "arguments": {},
+   "number": 5
+  },
+  {
+   "at": 1798043606.0,
+   "tool": "service_state",
+   "arguments": {},
+   "number": 6
+  }
+ ],
+ "started": 1798043601.0,
+ "turns": 3,
+ "tokens": 5614,
+ "seconds": 12.9,
+ "conversation": [
+  {
+   "role": "user",
+   "parts": [
+    {
+     "text": "Incident noticed 20 seconds ago. What customers notice: /orders slow: slowest 5% take 707 ms or more, normally under 320"
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "page_numbers",
+      "args": {},
+      "id": "call_11589813491831482996"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3sxtBMZpBeTiuS5TFxRp0SSAeel/ppBeIq4QLjRM3081EcKlFCmxOA0pPFpLJkwTesE4MeiLvQj982/dYHazBM70xuBZMO+RSdxXcPjP7No99BmkwlArevIcuSzg+dSpHerXR+YN/f3i4V9/fo6lJnLryZPk6ByEc5XDbilVygD5kLrziTZRE9D4V4qTeEuw5QMmpYDWWk46mEk7g=="
+    },
+    {
+     "functionCall": {
+      "name": "recent_changes",
+      "args": {},
+      "id": "call_11589813491831482669"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "search_logs",
+      "args": {
+       "level": "ERROR"
+      },
+      "id": "call_11589813491831482342"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "page_numbers",
+      "id": "call_11589813491831482996",
+      "response": {
+       "result": "E1.1  orders /customers/{customer_id}/orders | before: 1.1 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.2  orders /orders | before: 0.9 requests/s, 0% failing, typical 63 ms, slowest 5% over 147 ms | during: 0.6 requests/s, 0% failing, typical 625 ms, slowest 5% over 738 ms\nE1.3  orders /products | before: 2.9 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 2.9 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms\nE1.4  payments /payments | before: 0.9 requests/s, 0% failing, typical 51 ms, slowest 5% over 96 ms | during: 0.5 requests/s, 0% failing, typical 625 ms, slowest 5% over 738 ms"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "recent_changes",
+      "id": "call_11589813491831482669",
+      "response": {
+       "result": "E2.1  payments 1.0.0 deployed 4.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\nE2.2  payments 1.1.0 deployed 0.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@ -10,3 +10,3 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n BANK_SECONDS = 0.05  # typical time the bank takes to answer\n@@ -34,2 +34,3 @@\n async def pay(charge: Charge):\n+    await asyncio.sleep(0.5)  # give the fraud check time to finish\n     status = await bank(charge.card)"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "search_logs",
+      "id": "call_11589813491831482342",
+      "response": {
+       "result": "E3.1  nothing found"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "step_times",
+      "args": {},
+      "id": "call_8365055576627257777"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3uboGehSr2Fz+5Tser/KTy8BW0ycnM53c67LdFb4vdXkmi6PiV6vCGq0C6j8AnF3tiW1g0L/O1BvP12HPFIKVjjKi7YqrcENtYc1gr6dYQTl57XSndcmAyV5laYWnZ/1cD/fyydlbFpvI2c9izCjfGvVUwMJEZnPhjw5O+rajtvmD+uBudL2sM8XDJfaPNSsItr+FrNGpxUh7vL1A=="
+    },
+    {
+     "functionCall": {
+      "name": "database_state",
+      "args": {},
+      "id": "call_8365055576627257424"
+     }
+    },
+    {
+     "functionCall": {
+      "name": "service_state",
+      "args": {},
+      "id": "call_8365055576627261167"
+     }
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "step_times",
+      "id": "call_8365055576627257777",
+      "response": {
+       "result": "E4.1  /customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.8 ms typical in 15 | during: 2.7 ms typical in 9, 0 with errors | trace 237da137277d5e69f83ed918d4c56806\nE4.2  /customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.4 ms typical in 15 | during: 1.2 ms typical in 9, 0 with errors | trace 237da137277d5e69f83ed918d4c56806\nE4.3  /orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.2 ms typical in 32 | during: 0.3 ms typical in 13, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.4  /orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.6 ms typical in 12 | during: 0.6 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.5  /orders > orders: POST | before: 63.0 ms typical in 12 | during: 554.2 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.6  /orders > orders: POST /orders | before: 72.0 ms typical in 12 | during: 563.0 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.7  /orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 12 | during: 1.2 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.8  /orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.9 ms typical in 12 | during: 0.6 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.9  /orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.4 ms typical in 12 | during: 2.3 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.10  /orders > payments: POST /payments | before: 60.5 ms typical in 12 | during: 551.8 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.11  /orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 12 | during: 0.6 ms typical in 7, 0 with errors | trace daec3cf9a7fe36b47b6c9f8bd15583a2\nE4.12  /products > orders: GET /products | before: 2.0 ms typical in 33 | during: 2.0 ms typical in 44, 0 with errors | trace 6d6dc8d82bd9e625fd00a6092c5ad3f2\nE4.13  /products > orders: SELECT * FROM products ORDER BY id | before: 0.6 ms typical in 33 | during: 0.7 ms typical in 44, 0 with errors | trace 6d6dc8d82bd9e625fd00a6092c5ad3f2"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "database_state",
+      "id": "call_8365055576627257424",
+      "response": {
+       "result": "E5.1  table order_lines, about 1035416 rows, indexes: btree (order_id)\nE5.2  table orders, about 1014459 rows, indexes: btree (id); btree (customer_id, created_at DESC)\nE5.3  table payments, about 1012380 rows, indexes: btree (order_id)\nE5.4  table products, about 50 rows, indexes: btree (id)\nE5.5  connections: 1 active\nE5.6  connections: 20 idle\nE5.7  waiting for a lock: 0"
+      }
+     }
+    },
+    {
+     "functionResponse": {
+      "name": "service_state",
+      "id": "call_8365055576627261167",
+      "response": {
+       "result": "E6.1  orders: running, Up About a minute (healthy)\nE6.2  payments: running, Up 35 seconds (healthy)\nE6.3  db: running, Up 8 minutes (healthy)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "functionCall": {
+      "name": "submit_diagnosis",
+      "args": {
+       "causes": [
+        {
+         "explanation": "A code change was deployed to the payments service adding an artificial sleep of 0.5 seconds per request (await asyncio.sleep(0.5)), which directly caused requests to the /orders endpoint (calling payments) to slow down significantly.",
+         "evidence": [
+          "E2.2",
+          "E4.10"
+         ],
+         "confidence": 100,
+         "kind": "code change",
+         "where": "payments"
+        }
+       ],
+       "fix": "Revert the code change in payments.py that introduced the 0.5 second asyncio.sleep."
+      },
+      "id": "call_2440990254361447178"
+     },
+     "thoughtSignature": "EqMBCqABAVjVB3uswxTFd55fcfJdESjsGmlus/6E58Uj8UDZ43TL5qQ0nyQIiPONMipQmDMKZ2ykYrB0FCMuNC9I/5OF49hy5JXXrFfUAEC1dq5IhZja2ldjKsAWiR4RtvlyE9ml8rhysyNKxSKnQaVacABpAdVz9O82GJPBVqk9KF4UZ3BRwW3W4HkVmInbJKEK+bYRByWa5ZL26iaaz7zGpEzFDA=="
+    }
+   ],
+   "role": "model"
+  },
+  {
+   "role": "user",
+   "parts": [
+    {
+     "functionResponse": {
+      "name": "submit_diagnosis",
+      "id": "call_2440990254361447178",
+      "response": {
+       "result": "accepted"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

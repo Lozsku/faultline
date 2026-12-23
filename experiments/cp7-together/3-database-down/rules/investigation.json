@@ -1,0 +1,81 @@
+{
+ "symptoms": {
+  "/products failing": "8% of requests",
+  "/customers/{customer_id}/orders failing": "24% of requests",
+  "/orders failing": "38% of requests"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.4 requests/s, 58% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.8 requests/s, 0% failing, typical 72 ms, slowest 5% over 203 ms | during: 1.0 requests/s, 63% failing, typical 71 ms, slowest 5% over 212 ms",
+  "E1.3": "orders /products | before: 3.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 2.7 requests/s, 66% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.9 requests/s, 0% failing, typical 60 ms, slowest 5% over 147 ms | during: 0.4 requests/s, 10% failing, typical 53 ms, slowest 5% over 182 ms",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 76 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec",
+  "E2.2": "orders 1.0.0 ERROR | before: 0 times, during: 9 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.AdminShutdown: terminating connection due to administrator command",
+  "E2.3": "orders 1.0.0 ERROR | before: 0 times, during: 1 times | for example: Exception in ASGI application | await db.execute('UPDATE orders SET status = %s WHERE id = %s', (status, order_id)) / File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.AdminShutdown: terminating connection due to administrator command",
+  "E2.4": "payments 1.0.0 ERROR | before: 0 times, during: 1 times | for example: Exception in ASGI application | await db.execute('INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING', / File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.AdminShutdown: terminating connection due to administrator command",
+  "E2.5": "orders 1.0.0 ERROR | before: 0 times, during: 1 times | for example: order 1014692: payments did not answer: HTTPStatusError(\"Server error '500 Internal Server Error' for url 'http://payments:8000/payments'\\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500\")",
+  "E2.6": "orders 1.0.0 WARN | before: 0 times, during: 45 times | for example: error connecting in 'pool-1': failed to resolve host 'db': [Errno -2] Name or service not known",
+  "E2.7": "payments 1.0.0 INFO | before: 38 times, during: 4 times | for example: order 1014691: bank said paid",
+  "E2.8": "orders 1.0.0 INFO | before: 38 times, during: 4 times | for example: order 1014691 paid, 11227 cents",
+  "E2.9": "orders 1.0.0 WARN | before: 0 times, during: 3 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xf2a2aba7b950>",
+  "E2.10": "orders 1.0.0 WARN | before: 0 times, during: 2 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xf2a2ac885700>",
+  "E2.11": "orders 1.0.0 WARN | before: 0 times, during: 2 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xf2a2ab9fcb30>",
+  "E2.12": "payments 1.0.0 INFO | before: 0 times, during: 1 times | for example: order 1014688: bank said declined",
+  "E2.13": "orders 1.0.0 INFO | before: 0 times, during: 1 times | for example: order 1014688 declined, 18522 cents",
+  "E2.14": "payments 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xe1a97c10a870>",
+  "E2.15": "orders 1.0.0 WARN | before: 0 times, during: 1 times | for example: discarding closed connection: <psycopg.AsyncConnection [BAD] at 0xf2a2aba7b7a0>",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 16 | during: 3.1 ms typical in 11, 5 with errors | trace d8b8575b0279f96384f39adadb38fc4e",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.0 ms typical in 16 | during: 0.9 ms typical in 7, 1 with errors | trace d8b8575b0279f96384f39adadb38fc4e",
+  "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 29 | during: 0.3 ms typical in 14, 0 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.5 ms typical in 12 | during: 0.6 ms typical in 6, 0 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.5": "/orders > orders: POST | before: 47.7 ms typical in 12 | during: 55.9 ms typical in 6, 1 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.6": "/orders > orders: POST /orders | before: 55.4 ms typical in 12 | during: 75.9 ms typical in 11, 6 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.6 ms typical in 12 | during: 0.9 ms typical in 6, 0 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 12 | during: 0.7 ms typical in 6, 1 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.5 ms typical in 12 | during: 2.4 ms typical in 6, 1 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.10": "/orders > payments: POST /payments | before: 46.6 ms typical in 12 | during: 53.4 ms typical in 6, 1 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 12 | during: 0.8 ms typical in 5, 0 with errors | trace b00d8f5a7a53668f72cfc4740e3f2a58",
+  "E3.12": "/products > orders: GET /products | before: 2.0 ms typical in 32 | during: 2.9 ms typical in 32, 21 with errors | trace 4cc9aa7f6f78a1f70235c27bbc917bf3",
+  "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 32 | during: 0.8 ms typical in 19, 8 with errors | trace 4cc9aa7f6f78a1f70235c27bbc917bf3",
+  "E4.1": "payments 1.0.0 deployed 5.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E5.1": "table could not be read: service \"db\" is not running",
+  "E5.2": "connections: could not be read: service \"db\" is not running",
+  "E5.3": "waiting for a lock: could not be read: service \"db\" is not running",
+  "E6.1": "orders: running, Up 3 minutes (healthy)",
+  "E6.2": "payments: running, Up About a minute (healthy)",
+  "E6.3": "db: exited, Exited (0) 23 seconds ago"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "database",
+    "kind": "service down",
+    "confidence": 95,
+    "explanation": "db is not running.",
+    "evidence": [
+     "E6.3"
+    ]
+   },
+   {
+    "where": "orders",
+    "kind": "unknown",
+    "confidence": 40,
+    "explanation": "orders crashes, though nothing was deployed.",
+    "evidence": [
+     "E2.1"
+    ]
+   },
+   {
+    "where": "payments",
+    "kind": "unknown",
+    "confidence": 40,
+    "explanation": "payments crashes, though nothing was deployed.",
+    "evidence": [
+     "E2.4"
+    ]
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 0.7
+}

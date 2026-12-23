@@ -1,0 +1,70 @@
+{
+ "symptoms": {
+  "/orders failing": "21% of requests"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.3 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 1.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.7 requests/s, 0% failing, typical 58 ms, slowest 5% over 138 ms | during: 0.6 requests/s, 100% failing, too few successes to time",
+  "E1.3": "orders /products | before: 3.4 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 3.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.7 requests/s, 0% failing, typical 51 ms, slowest 5% over 134 ms | during: almost no requests",
+  "E2.1": "orders 1.0.0 ERROR | before: 0 times, during: 15 times | for example: order 1013555: payments did not answer: ReadTimeout('')",
+  "E2.2": "payments 1.0.0 ERROR | before: 0 times, during: 5 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg_pool/pool_async.py\", line 258, in getconn / raise PoolTimeout( / psycopg_pool.PoolTimeout: couldn't get a connection after 5.00 sec",
+  "E2.3": "orders 1.0.0 INFO | before: 0 times, during: 15 times | for example: order 1013555 failed, 27345 cents",
+  "E2.4": "payments 1.0.0 INFO | before: 30 times, during: 0 times | for example: order 1013534: bank said paid",
+  "E2.5": "orders 1.0.0 INFO | before: 30 times, during: 0 times | for example: order 1013534 paid, 9309 cents",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 17 | during: 2.4 ms typical in 15, 0 with errors | trace 9e7eb9607c8385bd446cd729516c7b1a",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 1.0 ms typical in 17 | during: 1.2 ms typical in 15, 0 with errors | trace 9e7eb9607c8385bd446cd729516c7b1a",
+  "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.4 ms typical in 19 | during: 0.2 ms typical in 15, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.7 ms typical in 9 | during: 0.5 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E3.5": "/orders > orders: POST | before: 36.2 ms typical in 9 | during: 2006.4 ms typical in 6, 6 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E3.6": "/orders > orders: POST /orders | before: 42.0 ms typical in 9 | during: 2014.9 ms typical in 6, 6 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.9 ms typical in 9 | during: 0.9 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.8 ms typical in 9 | during: 1.0 ms typical in 6, 0 with errors | trace 9ba2f4417034e58491973c69886c8f7b",
+  "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.2 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da",
+  "E3.10": "/orders > payments: POST /payments | before: 34.3 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da",
+  "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.2 ms typical in 9 | during: never happened, 0 with errors | trace 60f2c48ac70e2ab3d5782870e222da",
+  "E3.12": "/products > orders: GET /products | before: 2.0 ms typical in 34 | during: 1.8 ms typical in 39, 0 with errors | trace 472082d0d822c2ded66bcd55fe04fdc",
+  "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 34 | during: 0.7 ms typical in 39, 0 with errors | trace 472082d0d822c2ded66bcd55fe04fdc",
+  "E4.1": "payments 1.0.0 deployed 5.3 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E5.1": "table could not be read: ERROR:  canceling statement due to statement timeout",
+  "E5.2": "connections: 12 active",
+  "E5.3": "connections: 10 idle",
+  "E5.4": "waiting for a lock: 10",
+  "E6.1": "orders: running, Up About a minute (healthy)",
+  "E6.2": "payments: running, Up 5 minutes (healthy)",
+  "E6.3": "db: running, Up 5 minutes (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "database",
+    "kind": "lock or blocked query",
+    "confidence": 90,
+    "explanation": "Queries are waiting for a lock.",
+    "evidence": [
+     "E5.4"
+    ]
+   },
+   {
+    "where": "orders",
+    "kind": "unknown",
+    "confidence": 60,
+    "explanation": "orders is slow.",
+    "evidence": [
+     "E3.5"
+    ]
+   },
+   {
+    "where": "payments",
+    "kind": "unknown",
+    "confidence": 40,
+    "explanation": "payments crashes, though nothing was deployed.",
+    "evidence": [
+     "E2.2"
+    ]
+   }
+  ],
+  "fix": ""
+ },
+ "seconds": 3.9
+}
