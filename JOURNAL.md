@@ -578,8 +578,8 @@ idea, so the 76% belongs to this mix and nothing else.
 
 **If I continued:** teach both sides to doubt a release whose change has nothing to do with the crash. That trap fooled them 3 of 3 times.
 
-**Correction (2026-12-23):** where checkpoints 7 and 7b say "I read" or "I judged", the reading was done by the AI assistant that helped build this
-project (Claude), not by a person, and it knew which answers were the AI's and which were the rules'. No person has checked its verdicts yet.
+**Correction (2026-12-23):** where checkpoints 7 and 7b say "I read" or "I judged", the reading was done by an AI assistant (Claude),
+not by a person, and it knew which answers were the AI's and which were the rules'. No person has checked its verdicts yet.
 All 85 answers are collected in `experiments/answers.md` for that.
 
 ## The paper (2026-12-23)

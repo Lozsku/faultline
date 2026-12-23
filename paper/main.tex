@@ -206,7 +206,7 @@ confidence that was set by hand; when customers are hurt but no specific cause f
 
 \paragraph{Scoring.} An answer is correct \emph{by label} if its first cause has the right place and kind; for two-at-once, both causes must be named. The accepted labels were fixed before each comparison. Afterwards, every
 explanation of the agent was read, and the verdict was changed where it clearly contradicted the label (\emph{after reading}). For the second comparison, a sentence saying what
-the explanation must contain was also fixed beforehand for each new fault. \textbf{The reader was a language model}, Claude, the same assistant that was used to build the project. It knew the true
+the explanation must contain was also fixed beforehand for each new fault. \textbf{The reader was a language model}, Claude. It was not independent of the project: it knew the true
 cause and which answers were the agent's. It gave a reason for each of the seven changes, and all 85 answers are published next to the true causes so that they can be checked. No person has verified the verdicts yet.
 
 \paragraph{Protocol.} Code, accepted labels and predictions were committed before each comparison. Incidents run in random order, at least 65\,s apart, and start only when the shop is healthy.
@@ -373,8 +373,8 @@ this. \citet{fang2025rethinking} show that simple rules can rival published mode
 
 \textbf{Size.} There are 55 incidents in total and at most four of any kind. The intervals in Figure~\ref{fig:scores} span 25 to 36 points, and they treat a hand-picked set of faults as if it were a random sample.
 \textbf{Realism.} The shop has two services, and all faults were injected at full strength. Real incidents are larger, messier and start slowly.
-\textbf{Independence.} Faults, rules, predictions and accepted labels come from one author working with one assistant. Ideas for harder faults existed when the rules were written, which may favour them.
-\textbf{Judging.} The same assistant judged the explanations, without blinding, and only the agent's answers could lose or gain by it. Some verdicts are open to argument. The explanations for read-only-db
+\textbf{Independence.} Faults, rules, predictions and accepted labels come from the same source. Ideas for harder faults existed when the rules were written, which may favour them.
+\textbf{Judging.} A language model judged the explanations, without blinding, and only the agent's answers could lose or gain by it. Some verdicts are open to argument. The explanations for read-only-db
 place the read-only setting on the connection of \code{orders} rather than on the database as a whole, and the accepted answer for wrong-address also lists an innocent release as a second cause. If these four were rejected, the agent would fall to
 14 of 25 and the combination to 15, level with the rules within one incident. The conclusion that the agent helps with unforeseen faults rests on these readings.
 \textbf{Unexplained variation.} In earlier tests with the right alarm, the agent solved the payment outage in only 3 of 6 tries, with the same decoy and all but one line of the same instructions; in the first comparison it solved 6 of 6. A single evening's score should not be taken as fixed.
