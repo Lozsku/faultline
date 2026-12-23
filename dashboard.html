@@ -148,24 +148,25 @@ function answer(i) {
   $('more').replaceChildren()
   if (!run?.diagnosis) {
     const looks = (i.looks || []).map(l => TOOLS[l.tool] || l.tool)
-    const text = {waiting: 'The AI starts in a moment: the last logs and traces are still arriving.',
-                  investigating: looks.length ? 'The AI is investigating. So far it has looked at:' : 'The AI is deciding where to look first.',
+    const text = {waiting: 'The search starts in a moment: the last logs and traces are still arriving.',
+                  investigating: looks.length ? 'The rules were unsure, so the AI is investigating. So far it has looked at:' : 'The rules look first. The AI is asked when they are unsure.',
                   missed: 'Not investigated: the dashboard was not running when this happened.',
                   failed: `The AI could not finish. ${i.error || ''}`}[i.state] || ''
     box.replaceChildren(el('section', {}, el('h2', {}, i.state == 'investigating' || i.state == 'waiting' ? 'Looking for the cause' : 'No diagnosis'),
       el('p', {}, text), el('div', {id: 'looks'}, ...looks.map(l => el('button', {disabled: true}, l)))))
     return
   }
-  const [cause, ...others] = run.diagnosis.causes
+  const [cause, ...others] = run.diagnosis.causes, rules = run.model == 'rules'
   const cited = new Set(cause.evidence.map(e => +e.slice(1).split('.')[0]))
-  const left = el('div', {}, el('h2', {className: 'soft'}, 'Most likely cause, according to the AI'), el('p', {id: 'cause'}, causeTitle(cause)),
+  const left = el('div', {}, el('h2', {className: 'soft'}, `Most likely cause, according to ${rules ? 'the rules' : 'the AI'}`), el('p', {id: 'cause'}, causeTitle(cause)),
     el('p', {id: 'why'}, cause.explanation),
-    el('div', {id: 'fix'}, el('strong', {}, 'Suggested fix'), el('p', {}, run.diagnosis.fix), el('p', {className: 'soft'}, 'Nothing has been changed. A person decides.')),
+    run.diagnosis.fix ? el('div', {id: 'fix'}, el('strong', {}, 'Suggested fix'), el('p', {}, run.diagnosis.fix), el('p', {className: 'soft'}, 'Nothing has been changed. A person decides.')) : null,
     i.truth ? el('div', {id: 'truth'}, el('strong', {}, 'What really happened'), el('p', {}, i.truth)) : null,
     others.length ? el('details', {id: 'other'}, el('summary', {}, `${others.length} less likely`),
       ...others.map(o => el('p', {}, `${causeTitle(o)} (${o.confidence}%). ${o.explanation}`))) : null,
-    el('p', {id: 'sure'}, `The AI calls itself ${cause.confidence}% sure. Don't rely on that number: in tests it was 100% sure of wrong answers too. Check the evidence.`))
-  const right = el('div', {}, el('h2', {className: 'soft'}, 'Evidence it cites'), ...[...new Set(cause.evidence.map(e => run.evidence[e]))].map(proof))
+    el('p', {id: 'sure'}, rules ? 'The AI was not needed: this fits a known pattern. In tests the rules were right 38 of the 40 times they were this sure. Both mistakes blamed an innocent release, so check the evidence.' :
+      `The AI calls itself ${cause.confidence}% sure. Don't rely on that number: in tests it was 100% sure of wrong answers too. Check the evidence.`))
+  const right = el('div', {}, el('h2', {className: 'soft'}, rules ? 'Evidence they cite' : 'Evidence it cites'), ...[...new Set(cause.evidence.map(e => run.evidence[e]))].map(proof))
   const seen = el('div', {id: 'seen'})
   const buttons = (run.looks || []).map(l => {
     const b = el('button', {className: cited.has(l.number) ? 'used' : ''}, TOOLS[l.tool] || l.tool)
@@ -176,8 +177,8 @@ function answer(i) {
   if (open) seen.append(...Object.entries(run.evidence).filter(([k]) => k.startsWith(`E${open}.`)).map(([, v]) => proof(v)))
   box.replaceChildren(el('div', {id: 'answer'}, left, right))
   $('more').replaceChildren(
-    el('section', {}, el('h2', {}, `Where it looked, in ${Math.round(run.seconds)} seconds`),
-      el('p', {className: 'soft'}, 'The ones outlined in yellow hold the evidence it cites. Choose one to see everything it saw.'), el('div', {id: 'looks'}, ...buttons), seen))
+    el('section', {}, el('h2', {}, `Where ${rules ? 'they' : 'it'} looked, in ${Math.max(1, Math.round(run.seconds))} second${run.seconds < 1.5 ? '' : 's'}`),
+      el('p', {className: 'soft'}, 'The ones outlined in yellow hold the cited evidence. Choose one to see everything that was visible.'), el('div', {id: 'looks'}, ...buttons), seen))
 }
 
 function svg(tag, attributes, text) {
@@ -272,7 +273,7 @@ async function refresh() {
     $('body').replaceChildren(); $('more').replaceChildren(); drawn = ''
     if (state.replaying) head('No saved incidents here', 'Choose a folder that contains saved incidents.', 'var(--ink)')
     else if (!data || !state.detector) head('Nobody is watching the shop', `${state.detector ? 'No numbers are arriving' : 'The detector is not running'}. Start everything with: docker compose up -d`, 'var(--slow)')
-    else head('The shop is healthy', 'Customers can browse, look at their orders and buy. When something breaks, it shows up here and the AI looks for the cause.', 'var(--good)')
+    else head('The shop is healthy', 'Customers can browse, look at their orders and buy. When something breaks, it shows up here, and so does the likely cause.', 'var(--good)')
     return charts(state.points, state.points.at(-1)?.at, [])
   }
   const i = await (await fetch(`/api/incidents/${encodeURIComponent(show)}`)).json(), run = i.investigation
@@ -280,7 +281,7 @@ async function refresh() {
   head(title(i.symptoms), `${facts.join(' ')} Noticed at ${clock(i.opened)}, ${i.closed ? `over after ${span(i.closed - i.opened)}.` : `open for ${span(state.now - i.opened)}.`}`, mark(i.symptoms))
   const now = JSON.stringify([show, i.state, i.looks?.length, i.closed])
   if (now != drawn) { answer(i); drawn = now }            // don't rebuild what someone may be reading
-  charts(i.points || [], i.opened, [[i.opened, 'noticed'], ...(run?.diagnosis ? [[run.started + run.seconds, 'AI answers']] : []), ...(i.closed ? [[i.closed, 'over']] : [])])
+  charts(i.points || [], i.opened, [[i.opened, 'noticed'], ...(run?.diagnosis ? [[run.started + run.seconds, run.model == 'rules' ? 'rules answer' : 'AI answers']] : []), ...(i.closed ? [[i.closed, 'over']] : [])])
 }
 addEventListener('resize', refresh)
 refresh()

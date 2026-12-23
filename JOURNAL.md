@@ -528,3 +528,66 @@ every one, so all three ways are compared on the same incidents. What an explana
 - **AI:** 17 of 25. It misses wrong-suspect every time and wrong-address at least once.
 - **Together:** 19 of 25, better than either alone, but not the 90% that checkpoint 7 promised.
 - **The rules are wrong while sure in all 3 wrong-suspects.** "Never wrong when sure" does not survive.
+
+### Results
+
+![Rules, AI and together](docs/media/cp7-together.png)
+
+| | Rules | AI | Together |
+|---|---|---|---|
+| New faults | 6 of 15 | 10 of 15 | 10 of 15 |
+| Old faults and healthy | 8 of 10 | 8 of 10 | 9 of 10 |
+| **All, judged by hand** | **14 of 25 (56%)** | **18 of 25 (72%)** | **19 of 25 (76%)** |
+| All, by label | 14 | 19 | 20 |
+| AI investigations needed | 0 | 25 | 9 |
+
+| Prediction | Result | Right? |
+|---|---|---|
+| Rules 15 of 25 | 14 | Nearly |
+| AI 17 of 25, misses every wrong-suspect and at least one wrong-address | 18, exactly those misses | Yes |
+| Together 19 of 25 | 19 | Yes |
+| Rules sure and wrong in all 3 wrong-suspects | In 2 of 3. In the third they were unsure, and the AI was wrong as well | Mostly |
+
+**What I learned**
+- **The idea holds, for a smaller reason than I hoped.** Together is one incident better than the AI alone. That could be luck. What is not luck: it
+  needed 64% fewer AI investigations and lost nothing.
+- **The AI earns its place on new faults.** The rules found 6 of 15, the AI 10. It read "read-only transaction" and understood; no rule did.
+- **The trap caught everybody.** A harmless release just before a crash fooled the rules and the AI all 3 times. In both cases the code
+  change was on the screen and touched only a log line. This is the biggest weakness left.
+- **90% was too good to be true.** Checkpoint 7 promised 27 of 30 because the idea was made from those results. On fresh ones it is 76%.
+
+**Limits:** 25 incidents, one AI try each, the same small shop, and I judged the answers. The new faults were chosen by me, one of them to break the
+idea, so the 76% belongs to this mix and nothing else.
+
+**Decision:** the dashboard now asks the rules first.
+
+## Checkpoint 8: Write-up (2026-12-23)
+
+**Built:** the dashboard asks the rules first (`detective.py`), 67 tests that need no Docker or key, a new README, the architecture diagram and an
+80-second video. Nothing here is a new measurement.
+
+- **The tests guard the claims.** They recompute the README's scores from the raw answers. I broke the code in five ways in a scratch copy:
+  the tests noticed all five.
+- **Two live incidents were filmed.** A bad version: the rules answered after 27 s. A read-only database: the rules were unsure and the AI
+  answered after 33 s. Both were right. 20 s of that is waiting for logs and traces to arrive. Two incidents are a demonstration, not a score.
+- **One check failed, then passed.** After healing, the order history took 5.2 ms with a limit of 5, while the video was being rendered on the same machine. On
+  a quiet machine it was 1.2 ms. Same lesson as in checkpoint 1: measure when nothing else runs.
+- **The tracing server ran out of memory once**, in `check_lost`, which reads hundreds of traces at the same moment. It has a limit of 1.5 GB. The
+  next run passed with 312 of 312 traces. The machine's log, which covers checkpoints 7 and 8, shows no other such kill, so those runs were not affected.
+- **Not tested:** the GitHub workflow in `.github/`. It can only run once the project is on GitHub.
+
+**If I continued:** teach both sides to doubt a release whose change has nothing to do with the crash. That trap fooled them 3 of 3 times.
+
+**Correction (2026-12-23):** where checkpoints 7 and 7b say "I read" or "I judged", the reading was done by the AI assistant that helped build this
+project (Claude), not by a person, and it knew which answers were the AI's and which were the rules'. No person has checked its verdicts yet.
+All 85 answers are collected in `experiments/answers.md` for that.
+
+## The paper (2026-12-23)
+
+`paper/main.pdf`, 12 pages, in the form of the local-llm and llm-serve papers. Every number was computed again from the raw results. That turned up:
+- **When the rules were less than 50% sure, they were never right:** 0 of 15. When surer: 38 of 40.
+- **The check for invented evidence never fired** in 85 investigations. All 19 wrong answers cite real lines.
+- **Four verdicts are generous** (three on read-only-db, one on wrong-address). Without them the AI has 14 of 25 and the combination 15, no better than the rules' 14.
+- **A finished experiment had changed by itself.** `cp7-proof` took its cases from `faults.py`, so the five new faults would have joined a rerun. Now the
+  list is written out and a test guards it. The saved results were never affected.
+- **Others found the same at a larger scale in 2026:** good final answers hiding bad investigations, and simple rules matching published models.

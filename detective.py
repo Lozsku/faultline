@@ -15,19 +15,21 @@ SURE = 50   # the rules were right all 24 times they were at least this sure, an
 
 def ask_rules(noticed, symptoms):
     time.sleep(max(0, noticed + SETTLE - time.time()))
-    start, tools = time.time(), Tools(noticed)
+    start, tools, looks = time.time(), Tools(noticed), []
     for name in SPECS:
         tools.answer(name, {})
-    return {'model': 'rules', 'symptoms': symptoms, 'evidence': tools.lines, 'diagnosis': diagnose(tools.lines), 'seconds': round(time.time() - start, 1)}
+        looks.append({'at': round(time.time(), 1), 'tool': name, 'arguments': {}, 'number': tools.asked})
+    return {'model': 'rules', 'noticed': noticed, 'symptoms': symptoms, 'diagnosis': diagnose(tools.lines), 'evidence': tools.lines, 'looks': looks,
+            'started': round(start, 1), 'turns': 0, 'tokens': 0, 'seconds': round(time.time() - start, 1), 'conversation': []}
 
 
 def sure(run):
     return run['diagnosis']['causes'][0]['confidence'] >= SURE
 
 
-def solve(noticed, symptoms, ai=investigate, rules=ask_rules):
+def solve(noticed, symptoms, looking=lambda look: None, ai=investigate, rules=ask_rules):
     first = rules(noticed, symptoms)
-    return first if sure(first) else ai(noticed, symptoms)
+    return first if sure(first) else ai(noticed, symptoms, looking=looking)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,1303 @@
+{
+ "id": "2026-12-23-222938",
+ "opened": 1798045178.9,
+ "closed": 1798045227.0,
+ "symptoms": {
+  "/orders failing": "18% of requests"
+ },
+ "state": "done",
+ "asked": 1798045178.920053,
+ "looks": [],
+ "investigation": {
+  "model": "rules",
+  "noticed": 1798045178.9,
+  "symptoms": {
+   "/orders failing": "18% of requests"
+  },
+  "diagnosis": {
+   "causes": [
+    {
+     "where": "orders",
+     "kind": "code change",
+     "confidence": 90,
+     "explanation": "orders crashes since its new version.",
+     "evidence": [
+      "E2.1",
+      "E4.2"
+     ]
+    }
+   ],
+   "fix": ""
+  },
+  "evidence": {
+   "E1.1": "orders /customers/{customer_id}/orders | before: 1.2 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.7 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+   "E1.2": "orders /orders | before: 0.8 requests/s, 0% failing, typical 64 ms, slowest 5% over 119 ms | during: 0.7 requests/s, 53% failing, typical 58 ms, slowest 5% over 190 ms",
+   "E1.3": "orders /products | before: 2.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 2.8 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+   "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 57 ms, slowest 5% over 96 ms | during: 0.3 requests/s, 0% failing, typical 50 ms, slowest 5% over 95 ms",
+   "E2.1": "orders 1.1.0 ERROR | before: 0 times, during: 9 times | for example: Exception in ASGI application | File \"/app/shop/orders.py\", line 61, in <genexpr> / total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines) / KeyError: 3",
+   "E2.2": "payments 1.0.0 INFO | before: 35 times, during: 8 times | for example: order 1015361: bank said paid",
+   "E2.3": "orders 1.1.0 INFO | before: 0 times, during: 8 times | for example: order 1015361 paid, 29340 cents",
+   "E2.4": "orders 1.0.0 INFO | before: 35 times, during: 0 times | for example: order 1015346 paid, 4377 cents",
+   "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.1 ms typical in 16 | during: 3.1 ms typical in 18, 0 with errors | trace d52b3396d64b32fa829d5785e8723c76",
+   "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 0.9 ms typical in 16 | during: 1.6 ms typical in 18, 0 with errors | trace d52b3396d64b32fa829d5785e8723c76",
+   "E3.3": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.2 ms typical in 38 | during: 0.6 ms typical in 9, 0 with errors | trace d4f9c58d615936d3e0af9660473ecb11",
+   "E3.4": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.4 ms typical in 15 | during: 0.6 ms typical in 5, 0 with errors | trace d4f9c58d615936d3e0af9660473ecb11",
+   "E3.5": "/orders > orders: POST | before: 60.1 ms typical in 15 | during: 38.4 ms typical in 5, 0 with errors | trace d4f9c58d615936d3e0af9660473ecb11",
+   "E3.6": "/orders > orders: POST /orders | before: 67.2 ms typical in 15 | during: 41.1 ms typical in 9, 4 with errors | trace f4d6bfe180992e57e27ecfd1eebc59e6",
+   "E3.7": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.6 ms typical in 15 | during: 1.1 ms typical in 9, 0 with errors | trace f4d6bfe180992e57e27ecfd1eebc59e6",
+   "E3.8": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 15 | during: 1.0 ms typical in 5, 0 with errors | trace d4f9c58d615936d3e0af9660473ecb11",
+   "E3.9": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.1 ms typical in 15 | during: 1.3 ms typical in 5, 0 with errors | trace d4f9c58d615936d3e0af9660473ecb11",
+   "E3.10": "/orders > payments: POST /payments | before: 58.0 ms typical in 15 | during: 37.1 ms typical in 5, 0 with errors | trace d4f9c58d615936d3e0af9660473ecb11",
+   "E3.11": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.3 ms typical in 15 | during: 0.3 ms typical in 5, 0 with errors | trace d4f9c58d615936d3e0af9660473ecb11",
+   "E3.12": "/products > orders: GET /products | before: 2.0 ms typical in 29 | during: 2.3 ms typical in 33, 0 with errors | trace e64180ae187a419c2b8b83c6554bb653",
+   "E3.13": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.7 ms typical in 29 | during: 0.9 ms typical in 33, 0 with errors | trace e64180ae187a419c2b8b83c6554bb653",
+   "E4.1": "payments 1.0.0 deployed 4.1 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+   "E4.2": "orders 1.1.0 deployed 0.1 minutes before the incident was noticed. Code change:\n--- shop/orders.py\n+++ shop/orders.py\n@@ -10,3 +10,4 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n+BULK_DISCOUNT = {1: 0, 2: 5}  # percent off when buying several of the same thing\n PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')\n@@ -59,3 +60,3 @@\n             raise HTTPException(404, 'no such product')\n-        total = sum(prices[line.product_id] * line.quantity for line in order.lines)\n+        total = sum(prices[line.product_id] * line.quantity * (100 - BULK_DISCOUNT[line.quantity]) // 100 for line in order.lines)\n         order_id = (await (await db.execute(",
+   "E5.1": "table order_lines, about 1037612 rows, indexes: btree (order_id)",
+   "E5.2": "table orders, about 1015361 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+   "E5.3": "table payments, about 1013161 rows, indexes: btree (order_id)",
+   "E5.4": "table products, about 50 rows, indexes: btree (id)",
+   "E5.5": "connections: 1 active",
+   "E5.6": "connections: 20 idle",
+   "E5.7": "waiting for a lock: 0",
+   "E6.1": "orders: running, Up 28 seconds (healthy)",
+   "E6.2": "payments: running, Up 2 minutes (healthy)",
+   "E6.3": "db: running, Up 2 minutes (healthy)"
+  },
+  "looks": [
+   {
+    "at": 1798045199.0,
+    "tool": "page_numbers",
+    "arguments": {},
+    "number": 1
+   },
+   {
+    "at": 1798045199.0,
+    "tool": "search_logs",
+    "arguments": {},
+    "number": 2
+   },
+   {
+    "at": 1798045199.7,
+    "tool": "step_times",
+    "arguments": {},
+    "number": 3
+   },
+   {
+    "at": 1798045199.7,
+    "tool": "recent_changes",
+    "arguments": {},
+    "number": 4
+   },
+   {
+    "at": 1798045199.9,
+    "tool": "database_state",
+    "arguments": {},
+    "number": 5
+   },
+   {
+    "at": 1798045200.0,
+    "tool": "service_state",
+    "arguments": {},
+    "number": 6
+   }
+  ],
+  "started": 1798045198.9,
+  "turns": 0,
+  "tokens": 0,
+  "seconds": 1.1
+ },
+ "points": [
+  {
+   "at": 1798045118,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     8.1
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     145.0
+    ]
+   }
+  },
+  {
+   "at": 1798045120,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.5
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     190.0
+    ]
+   }
+  },
+  {
+   "at": 1798045122,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.5
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     190.0
+    ]
+   }
+  },
+  {
+   "at": 1798045124,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.6
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     186.2
+    ]
+   }
+  },
+  {
+   "at": 1798045126,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.6
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     186.2
+    ]
+   }
+  },
+  {
+   "at": 1798045128,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.6
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     186.2
+    ]
+   }
+  },
+  {
+   "at": 1798045130,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     175.0
+    ]
+   }
+  },
+  {
+   "at": 1798045132,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     175.0
+    ]
+   }
+  },
+  {
+   "at": 1798045134,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     115.0
+    ]
+   }
+  },
+  {
+   "at": 1798045136,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     115.0
+    ]
+   }
+  },
+  {
+   "at": 1798045138,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     115.0
+    ]
+   }
+  },
+  {
+   "at": 1798045140,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     91.9
+    ]
+   }
+  },
+  {
+   "at": 1798045142,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     91.9
+    ]
+   }
+  },
+  {
+   "at": 1798045144,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     137.5
+    ]
+   }
+  },
+  {
+   "at": 1798045146,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     137.5
+    ]
+   }
+  },
+  {
+   "at": 1798045148,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.9
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     137.5
+    ]
+   }
+  },
+  {
+   "at": 1798045150,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     145.0
+    ]
+   }
+  },
+  {
+   "at": 1798045152,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     145.0
+    ]
+   }
+  },
+  {
+   "at": 1798045154,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     160.0
+    ]
+   }
+  },
+  {
+   "at": 1798045156,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     160.0
+    ]
+   }
+  },
+  {
+   "at": 1798045158,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     160.0
+    ]
+   }
+  },
+  {
+   "at": 1798045160,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.7
+    ],
+    "/orders": [
+     0.0,
+     137.5
+    ]
+   }
+  },
+  {
+   "at": 1798045162,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.7
+    ],
+    "/orders": [
+     0.0,
+     137.5
+    ]
+   }
+  },
+  {
+   "at": 1798045164,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     122.5
+    ]
+   }
+  },
+  {
+   "at": 1798045166,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     122.5
+    ]
+   }
+  },
+  {
+   "at": 1798045168,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     122.5
+    ]
+   }
+  },
+  {
+   "at": 1798045170,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     115.0
+    ]
+   }
+  },
+  {
+   "at": 1798045172,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.7
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     100.0
+    ]
+   }
+  },
+  {
+   "at": 1798045174,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     122.5
+    ]
+   }
+  },
+  {
+   "at": 1798045176,
+   "pages": {
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ],
+    "/orders": [
+     0.0,
+     122.5
+    ]
+   }
+  },
+  {
+   "at": 1798045178,
+   "pages": {
+    "/orders": [
+     0.15,
+     122.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.9
+    ],
+    "/products": [
+     0.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "at": 1798045180,
+   "pages": {
+    "/orders": [
+     0.176,
+     145.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     7.4
+    ],
+    "/products": [
+     0.0,
+     5.7
+    ]
+   }
+  },
+  {
+   "at": 1798045182,
+   "pages": {
+    "/orders": [
+     0.176,
+     145.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     7.4
+    ],
+    "/products": [
+     0.0,
+     5.7
+    ]
+   }
+  },
+  {
+   "at": 1798045184,
+   "pages": {
+    "/orders": [
+     0.25,
+     160.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     7.1
+    ],
+    "/products": [
+     0.0,
+     5.9
+    ]
+   }
+  },
+  {
+   "at": 1798045186,
+   "pages": {
+    "/orders": [
+     0.25,
+     160.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     7.1
+    ],
+    "/products": [
+     0.0,
+     5.9
+    ]
+   }
+  },
+  {
+   "at": 1798045188,
+   "pages": {
+    "/orders": [
+     0.222,
+     145.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.2
+    ],
+    "/products": [
+     0.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "at": 1798045190,
+   "pages": {
+    "/orders": [
+     0.308,
+     182.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.6
+    ],
+    "/products": [
+     0.0,
+     5.8
+    ]
+   }
+  },
+  {
+   "at": 1798045192,
+   "pages": {
+    "/orders": [
+     0.364,
+     197.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     7.1
+    ],
+    "/products": [
+     0.0,
+     6.7
+    ]
+   }
+  },
+  {
+   "at": 1798045194,
+   "pages": {
+    "/orders": [
+     0.364,
+     197.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.0
+    ],
+    "/products": [
+     0.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "at": 1798045196,
+   "pages": {
+    "/orders": [
+     0.364,
+     197.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     6.0
+    ],
+    "/products": [
+     0.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "at": 1798045198,
+   "pages": {
+    "/orders": [
+     0.429,
+     190.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045200,
+   "pages": {
+    "/orders": [
+     0.429,
+     190.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045202,
+   "pages": {
+    "/orders": [
+     0.429,
+     190.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045204,
+   "pages": {
+    "/orders": [
+     0.727,
+     null
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045206,
+   "pages": {
+    "/orders": [
+     0.727,
+     null
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045208,
+   "pages": {
+    "/orders": [
+     0.714,
+     null
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045210,
+   "pages": {
+    "/orders": [
+     0.714,
+     null
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045212,
+   "pages": {
+    "/orders": [
+     0.667,
+     93.8
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045214,
+   "pages": {
+    "/orders": [
+     0.667,
+     93.8
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.9
+    ]
+   }
+  },
+  {
+   "at": 1798045216,
+   "pages": {
+    "/orders": [
+     0.667,
+     93.8
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.9
+    ]
+   }
+  },
+  {
+   "at": 1798045218,
+   "pages": {
+    "/orders": [
+     0.357,
+     88.7
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.7
+    ],
+    "/products": [
+     0.0,
+     4.9
+    ]
+   }
+  },
+  {
+   "at": 1798045220,
+   "pages": {
+    "/orders": [
+     0.357,
+     88.7
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.7
+    ],
+    "/products": [
+     0.0,
+     4.9
+    ]
+   }
+  },
+  {
+   "at": 1798045222,
+   "pages": {
+    "/orders": [
+     0.294,
+     160.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.9
+    ]
+   }
+  },
+  {
+   "at": 1798045224,
+   "pages": {
+    "/orders": [
+     0.143,
+     160.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045226,
+   "pages": {
+    "/orders": [
+     0.143,
+     160.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045228,
+   "pages": {
+    "/orders": [
+     0.0,
+     137.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.9
+    ]
+   }
+  },
+  {
+   "at": 1798045230,
+   "pages": {
+    "/orders": [
+     0.0,
+     137.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.9
+    ]
+   }
+  },
+  {
+   "at": 1798045232,
+   "pages": {
+    "/orders": [
+     0.0,
+     97.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045234,
+   "pages": {
+    "/orders": [
+     0.0,
+     97.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045236,
+   "pages": {
+    "/orders": [
+     0.0,
+     97.5
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045238,
+   "pages": {
+    "/orders": [
+     0.0,
+     98.7
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045240,
+   "pages": {
+    "/orders": [
+     0.0,
+     98.7
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045242,
+   "pages": {
+    "/orders": [
+     0.0,
+     90.4
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045244,
+   "pages": {
+    "/orders": [
+     0.0,
+     90.4
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045246,
+   "pages": {
+    "/orders": [
+     0.0,
+     90.4
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045248,
+   "pages": {
+    "/orders": [
+     0.0,
+     93.8
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045250,
+   "pages": {
+    "/orders": [
+     0.0,
+     93.8
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.8
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045252,
+   "pages": {
+    "/orders": [
+     0.0,
+     96.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.7
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045254,
+   "pages": {
+    "/orders": [
+     0.0,
+     96.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.7
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "at": 1798045256,
+   "pages": {
+    "/orders": [
+     0.0,
+     96.0
+    ],
+    "/customers/{customer_id}/orders": [
+     0.0,
+     4.7
+    ],
+    "/products": [
+     0.0,
+     4.8
+    ]
+   }
+  }
+ ],
+ "truth": "Version 1.1.0 of the orders service went live. It crashes when someone buys 3 of the same product."
+}

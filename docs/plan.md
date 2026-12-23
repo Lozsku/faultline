@@ -24,6 +24,7 @@
 | 5 | AI agent that queries the evidence and ranks causes | Can it name the cause, with every claim linked to evidence? |
 | 6 | Dashboard: incidents, timeline, charts, diagnosis | Can a stranger understand an incident at a glance? |
 | 7 | Repeated fault tests against a simple rule-based baseline | How often is the agent right, and does it beat plain rules? |
+| 7b | Rules first, the AI when they are unsure | Are the two together better than either alone, on fresh incidents? |
 | 8 | Automated tests, README, diagram, demo video, resume bullets | |
 
 ## Rules

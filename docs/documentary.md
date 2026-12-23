@@ -115,3 +115,19 @@ and wrong in 11 of them.
 **Numbers for the screen.** 30 incidents · 9 faults · 87% became 80% · 24 of 24 · one customer, 5.6 million.
 
 **Visuals.** `cp7-proof.mp4` · `cp7-proof.png`
+
+## Chapter 8: Partners
+
+**The hook.** If they fail in different places, why choose?
+
+**What happened.** The rules go first and the AI gets what they can't explain. The first results promised 90%. Twenty-five fresh disasters
+said 76%. Still the best of the three, and the AI was needed 9 times instead of 25.
+
+**The surprise.** A trap: a harmless release goes out, and seconds later something unrelated breaks. Rules and AI both arrested the
+innocent release. Every single time. The AI was 100% sure.
+
+**Behind the scenes.** The trap was built by the same person who hoped the idea would work.
+
+**Numbers for the screen.** 25 incidents · 56, 72, 76% · 9 instead of 25 · 0 of 3 on the trap.
+
+**Visuals.** `cp7-together.png` · `cp8-demo.mp4` · `architecture.svg`

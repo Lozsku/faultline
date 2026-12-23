@@ -50,7 +50,7 @@ def frame(t):
         d.text((x, 152), f'{share:.0%}', font=huge, fill=INK)
         d.text((x, 224), f'{sum(points[name])} of {len(points[name])}', font=small, fill=DIM)
     if t >= reading:
-        d.text((985, 300), 'Then I read its reasons', font=body, fill=YELLOW)
+        d.text((985, 300), 'Then its reasons were read', font=body, fill=YELLOW)
         for i, line in enumerate(('It said "bad data", but never', 'noticed that prices were', '100,000 times too high.', 'Right label, wrong reason.')):
             d.text((985, 332 + i * 25), line, font=small, fill=INK)
     if t >= reading + len(changed) * 0.6 + 0.8:

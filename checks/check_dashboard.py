@@ -33,7 +33,7 @@ def settled(state):
         time.sleep(0.05)
 
 
-dashboard.investigate = fake
+dashboard.solve = fake
 dashboard.timeline = lambda start, end: [{'at': start, 'pages': {}}]
 now = time.time()
 dashboard.hear({'event': 'incident opened', 'at': now, 'symptoms': {'a': '1'}}, fresh=True)

@@ -1,7 +1,7 @@
 """
 The dashboard: http://127.0.0.1:8200
 
-    uv run dashboard.py                    # live: follows the detector, lets the AI investigate every new incident, and saves both
+    uv run dashboard.py                    # live: follows the detector, has every new incident investigated, rules first and then the AI, and saves both
     uv run dashboard.py replay <folder>    # shows saved incidents; needs no key, no Docker and no shop
 
 It only watches. Nothing on the page can change the shop.
@@ -19,7 +19,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from detect import EVERY, FAILING, PROMETHEUS, SERIES, SLOW, WINDOW, compare, key, quantile
-from investigate import SETTLE, investigate, save
+from detective import solve
+from investigate import SETTLE, save
 from tools import FOLDER
 
 BEFORE, AFTER = 60, 30      # seconds shown around an incident
@@ -56,7 +57,7 @@ def keep(incident):
 
 
 def look_into(incident):
-    """Wait for the evidence to arrive, then let the AI investigate."""
+    """Wait for the evidence to arrive, then find the cause: the rules, or the AI when they are unsure."""
     if sum('asked' in i and i['asked'] > time.time() - 3600 for i in incidents.values()) >= PER_HOUR:
         incident.update(state='failed', error=f'More than {PER_HOUR} investigations in an hour, so this one was skipped.')
         return
@@ -64,7 +65,7 @@ def look_into(incident):
     time.sleep(max(0, incident['opened'] + SETTLE - time.time()))
     incident['state'] = 'investigating'
     try:
-        run = investigate(incident['opened'], dict(incident['symptoms']), looking=incident['looks'].append)
+        run = solve(incident['opened'], dict(incident['symptoms']), looking=incident['looks'].append)
         save(run, home / incident['id'])
         incident['investigation'] = {k: v for k, v in run.items() if k != 'conversation'}
         incident['state'] = 'done' if run['diagnosis'] else 'failed'

@@ -4,5 +4,5 @@ __pycache__/
 .env
 deploys.json
 investigations/
-experiments/cp6-dashboard/film/
+experiments/*/film/
 .restarter

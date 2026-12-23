@@ -21,7 +21,8 @@ from tools import SPECS, Tools
 HERE = Path(__file__).parent
 ROUNDS, HEALTHY = 3, 65   # seconds between incidents, so that "before" is really healthy
 KNOWN = ('slow-database', 'bad-deploy', 'payment-outage')   # the rules were written with these at hand
-CASES = [*faults.FAULTS, 'healthy']
+CASES = ['slow-database', 'bad-deploy', 'payment-outage', 'slow-release', 'blocked-table', 'slow-bank', 'restarting', 'bad-prices', 'two-at-once',
+         'healthy']  # written out: later faults must not change this experiment
 # What counts as right, fixed before running. Each set is one thing to find; '*' is any place.
 TRUTH = {
     'slow-database': [{('database', 'missing index')}],
