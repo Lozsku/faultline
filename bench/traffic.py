@@ -3,6 +3,7 @@ Pretend customers. 60% look at products, 25% look at their orders, 15% buy somet
 
     python -m bench.traffic live 5                   # 5 requests per second, forever
     python -m bench.traffic replay 25 > results.json # the same 2,000 requests every time, at 25 per second
+    python -m bench.traffic replay 25 9000 > results.json    # or the first 9,000 of the same endless line
 """
 import asyncio
 import json
@@ -72,12 +73,12 @@ async def live(rate):
         await arrivals(c, random.Random(), rate, None, lambda kind, status, *_: seen.update([f'{kind} {status}']))
 
 
-async def replay(rate):
+async def replay(rate, count=REQUESTS):
     rows = []
     async with client() as c:
         await asyncio.gather(*(c.get('/products') for _ in range(20)))  # warm up
         started, start = time.time(), time.perf_counter()
-        await arrivals(c, random.Random(SEED), rate, REQUESTS, lambda *row: rows.append(row))
+        await arrivals(c, random.Random(SEED), rate, count, lambda *row: rows.append(row))
         seconds = time.perf_counter() - start
     rows = [[kind, status, round(took, 5), round(late, 5), round(due - start, 3)] for kind, status, took, late, due in rows]
     text = ',\n'.join(json.dumps(row) for row in rows)
@@ -90,4 +91,4 @@ if __name__ == '__main__':
     if sys.argv[1] == 'live':
         asyncio.run(live(float(sys.argv[2])))
     else:
-        asyncio.run(replay(float(sys.argv[2])))
+        asyncio.run(replay(float(sys.argv[2]), *map(int, sys.argv[3:])))

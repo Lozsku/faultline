@@ -213,3 +213,30 @@ start small. The slow database is about 5 times slower, which hurts in a graph m
 with the healthy speed. And the crash details were missing from my evidence, because the logs keep them in a separate field.
 
 **Checkpoint 3 done.** Next: checkpoint 4, noticing faults automatically.
+
+## Checkpoint 4: Noticing (2026-12-23)
+
+**Question:** how fast is each fault noticed, and how many false alarms does a healthy shop set off?
+
+**What was built:** `detect.py` looks at the last seconds of metrics every 2 seconds and asks two separate things about each page:
+how many requests fail, and how long does a typical one take? If either is wrong it opens an incident that says what hurts, never
+why. It closes the incident when things are calm again.
+
+**Checks before measuring:**
+- The counting (`checks/check_detect_math.py`), 10 of 10: a restarted service starts from zero, the very first failures are seen at
+  once, and quick failures can't hide slow successes.
+- The running detector (`checks/check_detect.py`), 7 of 7: silent on a healthy shop, then for each fault it opens one incident with
+  the right symptom and closes it after healing.
+
+**The experiment** (`experiments/cp4-alerts/`): one 14 minute recording at 20 requests per second. Five healthy minutes, then each fault
+3 times, 25 s broken and 30 s healed. Every rule is then tried on that same recording: is too much failing (more than 5%), or is the
+typical / slowest 5% / slowest 1% slower than twice its normal plus 5 ms? Each with 10, 20, 30 and 60 s of history. The first
+healthy minute teaches the speed rules what normal is; the other four count false alarms.
+
+**Predictions, written before running:**
+- **Failing rule:** notices both failing faults within 6 s with any amount of history, and never cries wolf.
+- **Typical speed:** notices the slow database after about half its history plus 3 s: 8 s with 10 s of history, 13 s with 20,
+  18 s with 30. With 60 s it misses it, because 25 s of trouble is less than half. No false alarms.
+- **Slowest 5%:** notices faster, within 5 s, but with 1 to 5 false alarms.
+- **Slowest 1%:** fastest and useless: more than 5 false alarms in 4 minutes.
+- **Speed rules miss both failing faults** completely, or even see an improvement.

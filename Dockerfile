@@ -10,3 +10,4 @@ RUN uv sync --frozen --no-dev
 ENV PATH="/app/.venv/bin:$PATH"
 COPY shop shop
 COPY bench bench
+COPY detect.py .
