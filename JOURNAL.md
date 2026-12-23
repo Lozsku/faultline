@@ -379,3 +379,26 @@ noticed as fast as before; with 6 a bad deploy takes twice as long and incidents
 
 **Price:** on a quiet shop, failures take a few seconds longer to add up. Live: 7, 11 and 10 s (single tries; up to 8 s before).
 The value was picked on the evening that contains the false alarm, so only new healthy minutes can show that it holds.
+
+## Checkpoint 6: The dashboard (2026-12-23)
+
+**Question:** can a stranger understand an incident at a glance?
+
+**What was built:** `dashboard.py` listens to the detector, starts the AI by itself for every new incident (at most 20 an hour), and saves
+both. `dashboard.html` is one page without any library: what hurts, the likely cause, the evidence it cites, the charts, and everything the
+AI looked at. It says that the AI's confidence can't be trusted, because checkpoint 5 showed that. `replay` shows saved incidents without a
+key, Docker or the shop. The page can only read: nothing on it changes the shop.
+
+**A mistake on the way:** the first version ran a `docker` command every 2 seconds, and right then the slowest 5% of page views went from
+5 to 24-47 ms. The shop had also just been restarted, so that is not proven to be the cause. Without the command: 5.0 ms with the dashboard,
+4.8 without (40 s each).
+
+**Checks** (`checks/check_dashboard.py`, no shop needed): 12 of 12 pass.
+
+**How it is tested:** each fault once, live. A real stranger is best, but the stand-in here is a model that sees one screenshot and nothing
+else, and must say what is wrong, why, what to do, and whether it has been fixed already.
+
+**Predictions:**
+- From breaking to an answer on the screen: 40 to 50 s (10 to notice, 20 waiting for late traces, 5 to 20 for the AI).
+- The AI is right on the bad deploy and the slow database. The payment outage is close to a coin flip: 3 of 5 so far.
+- The stand-in gets "what", "why" and "what to do" right 3 of 3 times, and understands that nothing has been fixed 3 of 3 times.

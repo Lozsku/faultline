@@ -94,13 +94,14 @@ def problems(diagnosis, seen):
     return None
 
 
-def investigate(noticed, symptoms, model=gemini, tools=None):
+def investigate(noticed, symptoms, model=gemini, tools=None, looking=lambda look: None):
+    """looking is told about every look as it happens, for anyone watching live."""
     if not tools:
         time.sleep(max(0, noticed + SETTLE - time.time()))
         tools = Tools(noticed)
     start, tokens, turns = time.time(), 0, 0
     asked = f"Incident noticed {time.time() - noticed:.0f} seconds ago. What customers notice: " + '; '.join(f'{k}: {v}' for k, v in symptoms.items())
-    contents, diagnosis = [{'role': 'user', 'parts': [{'text': asked}]}], None
+    contents, diagnosis, looks = [{'role': 'user', 'parts': [{'text': asked}]}], None, []
     while turns < STEPS and not diagnosis:
         turns += 1
         message, used = model(contents, only_submit=turns >= STEPS - 1)
@@ -115,10 +116,12 @@ def investigate(noticed, symptoms, model=gemini, tools=None):
                 text = wrong or 'accepted'
             else:
                 text = tools.answer(call['name'], arguments)
+                looks.append({'at': round(time.time(), 1), 'tool': call['name'], 'arguments': arguments, 'number': tools.asked})
+                looking(looks[-1])
             answers.append({'functionResponse': {'name': call['name'], **({'id': call['id']} if 'id' in call else {}), 'response': {'result': text}}})
         contents.append({'role': 'user', 'parts': answers or [{'text': 'Use a tool, or submit your diagnosis.'}]})
-    return {'model': MODEL, 'noticed': noticed, 'symptoms': symptoms, 'diagnosis': diagnosis, 'evidence': tools.lines,
-            'turns': turns, 'tokens': tokens, 'seconds': round(time.time() - start, 1), 'conversation': contents}
+    return {'model': MODEL, 'noticed': noticed, 'symptoms': symptoms, 'diagnosis': diagnosis, 'evidence': tools.lines, 'looks': looks,
+            'started': round(start, 1), 'turns': turns, 'tokens': tokens, 'seconds': round(time.time() - start, 1), 'conversation': contents}
 
 
 def tell(run):

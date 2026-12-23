@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faultline</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: #0d1117; --raised: #161b22; --line: #2b323c; --ink: #e6edf3; --soft: #a3adb8;
+  --good: #00e676; --slow: #ffe600; --bad: #ff1744;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--slow); outline-offset: 2px; border-radius: 4px; }
+.soft { color: var(--soft); }
+
+#frame { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+#side { border-right: 1px solid var(--line); padding: 26px 14px; }
+#side strong { display: block; font-size: 19px; padding: 0 12px 18px; }
+#side button { display: block; width: 100%; padding: 9px 12px; border-radius: 8px; line-height: 1.35; }
+#side button:hover { background: var(--raised); }
+#side button[aria-current=true] { background: var(--raised); box-shadow: inset 3px 0 var(--mark); }
+#side small { display: block; color: var(--soft); font-size: 13px; }
+main { padding: 34px 40px 60px; max-width: 1240px; }
+
+h1 { font-size: clamp(34px, 5vw, 58px); font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; color: var(--mark); text-wrap: balance; }
+#when { margin-top: 10px; font-size: 18px; color: var(--soft); max-width: 70ch; }
+h2 { font-size: 22px; font-weight: 600; margin-bottom: 14px; }
+
+#answer { margin-top: 32px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+#cause { font-size: 27px; font-weight: 600; line-height: 1.25; }
+#why { margin-top: 10px; font-size: 17px; max-width: 62ch; }
+#fix { margin-top: 20px; padding-left: 16px; border-left: 3px solid var(--good); max-width: 62ch; }
+#other { margin-top: 18px; }
+#truth { margin-top: 20px; padding-left: 16px; border-left: 3px solid var(--ink); max-width: 62ch; }
+#sure { margin-top: 18px; font-size: 14px; color: var(--soft); max-width: 62ch; }
+.proof { padding: 11px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-size: 15px; }
+.proof:first-child { border-top: 0; padding-top: 0; }
+.proof dl { display: grid; grid-template-columns: 58px 1fr; margin: 4px 0 0; font-size: 14px; }
+.proof dt { color: var(--soft); } .proof dd { margin: 0; }
+.proof .during { font-weight: 600; }
+pre { margin: 8px 0 0; padding: 10px 12px; background: var(--raised); border-radius: 6px; font: 13px/1.5 Menlo, Consolas, monospace; white-space: pre-wrap; }
+pre .add { color: var(--good); } pre .del { color: var(--bad); }
+
+#looks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#looks button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+#looks button.used { border-color: var(--slow); }
+#looks button[aria-expanded=true] { background: var(--raised); }
+#seen { margin-top: 14px; }
+section { margin-top: 44px; }
+
+#charts { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 4px 26px; align-items: center; position: relative; }
+#charts h3 { font-size: 15px; font-weight: 500; color: var(--soft); padding-bottom: 2px; }
+#charts .page { font-size: 16px; line-height: 1.3; }
+svg { display: block; width: 100%; height: 112px; overflow: visible; }
+svg text { fill: var(--soft); font-size: 12px; }
+.inline { display: none; color: var(--soft); }
+#tip { position: fixed; pointer-events: none; background: #232a34; padding: 6px 10px; border-radius: 6px; font-size: 13px; display: none; z-index: 2; }
+details { margin-top: 18px; color: var(--soft); font-size: 14px; }
+summary { cursor: pointer; width: max-content; }
+table { border-collapse: collapse; margin-top: 10px; } td, th { text-align: right; padding: 3px 14px 3px 0; font-weight: 400; }
+
+@media (max-width: 860px) {
+  #frame { display: block; }
+  #side { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px 12px; }
+  #side strong { padding-bottom: 8px; }
+  #list { display: flex; overflow-x: auto; } #side button { min-width: 190px; }
+  main { padding: 24px 18px 48px; }
+  #answer, #charts { grid-template-columns: minmax(0, 1fr); }
+  #charts .corner { display: none; } #charts .top { display: none; } .inline { display: block; margin-top: 6px; } #charts .page { padding-top: 14px; font-weight: 600; }
+}
+</style>
+</head>
+<body>
+<div id="frame">
+  <nav id="side" aria-label="Incidents"><strong>Faultline</strong><div id="list"></div></nav>
+  <main>
+    <h1 id="title" aria-live="polite">Connecting</h1>
+    <p id="when"></p>
+    <div id="body"></div>
+    <section id="numbers" hidden>
+      <h2>What customers experience</h2>
+      <div id="charts"></div>
+      <details><summary>Show the numbers as a table</summary><div id="table"></div></details>
+    </section>
+    <div id="more"></div>
+  </main>
+</div>
+<div id="tip"></div>
+<script>
+const PAGES = [['/orders', 'Buying'], ['/customers/{customer_id}/orders', 'Order history'], ['/products', 'Browsing products']]
+const TOOLS = {page_numbers: 'Page numbers', search_logs: 'Logs', step_times: 'Time of every step', recent_changes: 'Recent code changes',
+               database_state: 'Database', service_state: 'Services'}
+const PLACES = {orders: 'the orders service', payments: 'the payments service', database: 'the database', bank: 'the bank', network: 'the network',
+                customers: 'the customers', nowhere: 'nowhere', unknown: 'an unknown place'}
+const KINDS = {'code change': 'A code change broke', 'service down': 'Not running:', 'missing index': 'An index is missing in',
+               'lock or blocked query': 'Blocked queries in', 'too many connections': 'Too many connections to', 'out of resources': 'Out of resources:',
+               configuration: 'A wrong setting in', 'traffic surge': 'A rush of traffic hit', 'bad data': 'Bad data in', 'slow dependency': 'Slow answers from'}
+const $ = id => document.getElementById(id)
+const clock = t => new Date(t * 1000).toLocaleTimeString('en-GB')
+const span = s => s < 90 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`
+let state, chosen = decodeURIComponent(location.hash.slice(1)) || 'now', open = null, drawn = ''
+
+function el(tag, props = {}, ...kids) {          // text only ever goes in as text: log lines are not trusted
+  const e = Object.assign(document.createElement(tag), props)
+  e.append(...kids.filter(k => k != null))
+  return e
+}
+
+function title(symptoms) {
+  const say = Object.keys(symptoms).map(s => {
+    const [page, name] = PAGES.find(([p]) => s.startsWith(p + ' ')) || [s, s]
+    return [name, s.endsWith('failing') ? 'is failing' : 'is slow']
+  })
+  return say.map(([n, w], i) => (i ? n.toLowerCase() : n) + ' ' + w).join(' and ')
+}
+
+function causeTitle(c) {
+  if (c.kind == 'nothing is wrong') return 'Nothing is wrong'
+  if (c.kind == 'unknown') return c.where == 'unknown' ? 'The cause is unclear' : `Something is wrong in ${PLACES[c.where]}`
+  return `${KINDS[c.kind] || c.kind} ${PLACES[c.where] || c.where}`
+}
+
+function proof(line) {
+  const box = el('div', {className: 'proof'})
+  if (line.includes('Code change:\n')) {
+    const [head, diff] = line.split(' Code change:\n')
+    box.append(head, el('pre', {}, ...diff.split('\n').filter((l, n) => l.trim() && !/^(---|\+\+\+)/.test(l) && !(l.startsWith('@@') && n < 3))
+      .map(l => l.startsWith('@@') ? '…\n' : el('span', {className: l[0] == '+' ? 'add' : l[0] == '-' ? 'del' : ''}, l + '\n'))))
+    return box
+  }
+  const parts = line.replace(/, during: (\d+ times)/, ' | during: $1').split(' | ').map(p => p.trim()), list = el('dl')
+  box.append(parts[0])
+  for (const p of parts.slice(1)) {
+    const [, name, value] = p.match(/^(before|during|for example|trace):? (.*)$/s) || [, '', p]
+    if (name == 'trace') continue
+    list.append(el('dt', {}, name == 'for example' ? 'e.g.' : name), el('dd', {className: name}, value))
+  }
+  if (list.children.length) box.append(list)
+  return box
+}
+
+function answer(i) {
+  const run = i.investigation, box = $('body')
+  $('more').replaceChildren()
+  if (!run?.diagnosis) {
+    const looks = (i.looks || []).map(l => TOOLS[l.tool] || l.tool)
+    const text = {waiting: 'The AI starts in a moment: the last logs and traces are still arriving.',
+                  investigating: looks.length ? 'The AI is investigating. So far it has looked at:' : 'The AI is deciding where to look first.',
+                  missed: 'Not investigated: the dashboard was not running when this happened.',
+                  failed: `The AI could not finish. ${i.error || ''}`}[i.state] || ''
+    box.replaceChildren(el('section', {}, el('h2', {}, i.state == 'investigating' || i.state == 'waiting' ? 'Looking for the cause' : 'No diagnosis'),
+      el('p', {}, text), el('div', {id: 'looks'}, ...looks.map(l => el('button', {disabled: true}, l)))))
+    return
+  }
+  const [cause, ...others] = run.diagnosis.causes
+  const cited = new Set(cause.evidence.map(e => +e.slice(1).split('.')[0]))
+  const left = el('div', {}, el('h2', {className: 'soft'}, 'Most likely cause, according to the AI'), el('p', {id: 'cause'}, causeTitle(cause)),
+    el('p', {id: 'why'}, cause.explanation),
+    el('div', {id: 'fix'}, el('strong', {}, 'Suggested fix'), el('p', {}, run.diagnosis.fix), el('p', {className: 'soft'}, 'Nothing has been changed. A person decides.')),
+    i.truth ? el('div', {id: 'truth'}, el('strong', {}, 'What really happened'), el('p', {}, i.truth)) : null,
+    others.length ? el('details', {id: 'other'}, el('summary', {}, `${others.length} less likely`),
+      ...others.map(o => el('p', {}, `${causeTitle(o)} (${o.confidence}%). ${o.explanation}`))) : null,
+    el('p', {id: 'sure'}, `The AI calls itself ${cause.confidence}% sure. Don't rely on that number: in tests it was 100% sure of wrong answers too. Check the evidence.`))
+  const right = el('div', {}, el('h2', {className: 'soft'}, 'Evidence it cites'), ...[...new Set(cause.evidence.map(e => run.evidence[e]))].map(proof))
+  const seen = el('div', {id: 'seen'})
+  const buttons = (run.looks || []).map(l => {
+    const b = el('button', {className: cited.has(l.number) ? 'used' : ''}, TOOLS[l.tool] || l.tool)
+    b.setAttribute('aria-expanded', open == l.number)
+    b.onclick = () => { open = open == l.number ? null : l.number; answer(i) }
+    return b
+  })
+  if (open) seen.append(...Object.entries(run.evidence).filter(([k]) => k.startsWith(`E${open}.`)).map(([, v]) => proof(v)))
+  box.replaceChildren(el('div', {id: 'answer'}, left, right))
+  $('more').replaceChildren(
+    el('section', {}, el('h2', {}, `Where it looked, in ${Math.round(run.seconds)} seconds`),
+      el('p', {className: 'soft'}, 'The ones outlined in yellow hold the evidence it cites. Choose one to see everything it saw.'), el('div', {id: 'looks'}, ...buttons), seen))
+}
+
+function svg(tag, attributes, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
+  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v)
+  if (text != null) e.textContent = text
+  return e
+}
+
+function chart(points, page, which, limit, zero, marks, last, first) {
+  const W = $('charts').clientWidth > 700 ? ($('charts').clientWidth - 202) / 2 : $('charts').clientWidth, H = 112, L = 44, R = 8, T = first ? 20 : 8, B = last ? 22 : 8
+  const s = svg('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${page} ${which ? 'slowest 5% in milliseconds' : 'share failing'}`})
+  const values = points.map(p => p.pages[page]?.[which] ?? null)
+  const top = which ? Math.max(limit * 2, ...values.map(v => v || 0)) * 1.08 : 1
+  const x = t => L + (t - points[0].at) / (points.at(-1).at - points[0].at || 1) * (W - L - R), y = v => H - B - v / top * (H - B - T)
+  const unit = v => which ? `${Math.round(v)} ms` : `${Math.round(v * 100)}%`
+  s.append(svg('line', {x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: 'var(--line)'}), svg('text', {x: L - 6, y: y(0) + 4, 'text-anchor': 'end'}, '0'))
+  if (!which) s.append(svg('text', {x: L - 6, y: y(1) + 4, 'text-anchor': 'end'}, '100%'))
+  s.append(svg('line', {x1: L, x2: W - R, y1: y(limit), y2: y(limit), stroke: 'var(--soft)', 'stroke-dasharray': '2 4', opacity: .7}))
+  if (which) s.append(svg('text', {x: L - 6, y: y(limit) + 4, 'text-anchor': 'end'}, unit(limit)))
+  for (const [at, name] of marks) if (at >= points[0].at && at <= points.at(-1).at) {
+    s.append(svg('line', {x1: x(at), x2: x(at), y1: T - 4, y2: H - B, stroke: 'var(--ink)', opacity: .55}))
+    if (first) s.append(svg('text', {x: x(at), y: 10, 'text-anchor': 'middle', style: 'fill:var(--ink)'}, name))
+  }
+  let path = '', over = ''
+  values.forEach((v, i) => {
+    if (v == null) return
+    const at = `${x(points[i].at).toFixed(1)} ${y(v).toFixed(1)}`, before = values[i - 1]
+    path += (before == null ? 'M' : 'L') + at
+    if (before != null && Math.max(v, before) > limit) over += `M${x(points[i - 1].at).toFixed(1)} ${y(before).toFixed(1)}L${at}`
+  })
+  s.append(svg('path', {d: path, fill: 'none', stroke: 'var(--good)', 'stroke-width': 2, 'stroke-linejoin': 'round'}),
+           svg('path', {d: over, fill: 'none', stroke: which ? 'var(--slow)' : 'var(--bad)', 'stroke-width': 3, 'stroke-linecap': 'round'}))
+  if (last) for (let m = Math.ceil((points[0].at - zero) / 60); m <= (points.at(-1).at - zero) / 60; m++) {
+    const label = m ? `${m > 0 ? '+' : '−'}${Math.abs(m)} min` : marks.length ? '' : 'now'
+    s.append(svg('text', {x: x(zero + m * 60), y: H - 4, 'text-anchor': m ? 'middle' : 'end'}, label))
+  }
+  const hair = svg('line', {y1: T, y2: H - B, stroke: 'var(--ink)', visibility: 'hidden'}), hit = svg('rect', {x: L, y: 0, width: W - L - R, height: H, fill: 'transparent'})
+  s.append(hair, hit)
+  hit.onpointermove = e => {
+    const box = s.getBoundingClientRect(), i = Math.max(0, Math.min(points.length - 1, Math.round((((e.clientX - box.left) / box.width * W) - L) / (W - L - R) * (points.length - 1))))
+    const px = x(points[i].at)
+    hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.setAttribute('visibility', 'visible')
+    $('tip').textContent = `${clock(points[i].at)}  ${values[i] == null ? 'nothing to measure' : unit(values[i])}`
+    Object.assign($('tip').style, {display: 'block', left: `${Math.min(e.clientX + 14, innerWidth - 190)}px`, top: `${e.clientY - 38}px`})
+  }
+  hit.onpointerleave = () => { hair.setAttribute('visibility', 'hidden'); $('tip').style.display = 'none' }
+  return s
+}
+
+function charts(points, zero, marks) {
+  $('numbers').hidden = points.length < 2
+  if (points.length < 2) return
+  const kids = [el('span', {className: 'corner'}), el('h3', {className: 'top'}, 'Share of requests that fail'), el('h3', {className: 'top'}, 'Time of the slowest 5%')]
+  PAGES.forEach(([page, name], n) => {
+    kids.push(el('div', {className: 'page'}, name))
+    for (const which of [0, 1]) kids.push(el('small', {className: 'inline'}, which ? 'Time of the slowest 5%' : 'Share of requests that fail'), chart(points, page, which, state.limits[page][which], zero, marks, n == PAGES.length - 1, n == 0))
+  })
+  $('charts').replaceChildren(...kids)
+  const rows = points.filter((_, i) => i % 5 == 0).map(p => el('tr', {}, el('td', {}, clock(p.at)),
+    ...PAGES.flatMap(([page]) => [0, 1].map(w => { const v = p.pages[page]?.[w]; return el('td', {}, v == null ? '–' : w ? `${Math.round(v)} ms` : `${Math.round(v * 100)}%`) }))))
+  $('table').replaceChildren(el('table', {}, el('tr', {}, el('th', {}, 'Time'), ...PAGES.flatMap(([, n]) => [el('th', {}, `${n}, failing`), el('th', {}, 'slowest 5%')])), ...rows))
+}
+
+function mark(symptoms) { return Object.keys(symptoms).some(s => s.endsWith('failing')) ? 'var(--bad)' : 'var(--slow)' }
+
+function sidebar() {
+  const entries = state.incidents.map(i => [i.id, title(i.symptoms), `${new Date(i.opened * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}, ${clock(i.opened)}${i.closed ? '' : ', still open'}`, mark(i.symptoms)])
+  if (!state.replaying) entries.unshift(['now', 'The shop now', state.incidents.some(i => !i.closed) ? 'Incident open' : 'Live', state.incidents.some(i => !i.closed) ? 'var(--bad)' : 'var(--good)'])
+  $('list').replaceChildren(...entries.map(([id, name, sub, color]) => {
+    const b = el('button', {onclick: () => { chosen = id; open = null; location.hash = id; drawn = ''; refresh() }}, name, el('small', {}, sub))
+    b.setAttribute('aria-current', id == chosen); b.style.setProperty('--mark', color)
+    return b
+  }))
+}
+
+function head(text, sub, color) {
+  if ($('title').textContent != text) $('title').textContent = text
+  $('title').style.setProperty('--mark', color); $('when').textContent = sub
+}
+
+async function refresh() {
+  try { state = await (await fetch('/api/state')).json() }
+  catch { return head('The dashboard has stopped', 'Start it again with: uv run dashboard.py', 'var(--ink)') }
+  const running = state.incidents.find(i => !i.closed)
+  if (state.replaying && chosen == 'now') chosen = state.incidents[0]?.id
+  if (chosen != 'now' && !state.incidents.some(i => i.id == chosen)) chosen = state.replaying ? state.incidents[0]?.id : 'now'
+  sidebar()
+  const show = chosen == 'now' ? running?.id : chosen     // "now" follows an incident for as long as it is open
+  if (!show) {
+    const data = state.points.at(-1) && Object.keys(state.points.at(-1).pages).length
+    $('body').replaceChildren(); $('more').replaceChildren(); drawn = ''
+    if (state.replaying) head('No saved incidents here', 'Choose a folder that contains saved incidents.', 'var(--ink)')
+    else if (!data || !state.detector) head('Nobody is watching the shop', `${state.detector ? 'No numbers are arriving' : 'The detector is not running'}. Start everything with: docker compose up -d`, 'var(--slow)')
+    else head('The shop is healthy', 'Customers can browse, look at their orders and buy. When something breaks, it shows up here and the AI looks for the cause.', 'var(--good)')
+    return charts(state.points, state.points.at(-1)?.at, [])
+  }
+  const i = await (await fetch(`/api/incidents/${encodeURIComponent(show)}`)).json(), run = i.investigation
+  const facts = Object.entries(i.symptoms).map(([s, v]) => s.endsWith('failing') ? `${v} failed when it was noticed.` : `The ${v.replace('take', 'took')}.`)
+  head(title(i.symptoms), `${facts.join(' ')} Noticed at ${clock(i.opened)}, ${i.closed ? `over after ${span(i.closed - i.opened)}.` : `open for ${span(state.now - i.opened)}.`}`, mark(i.symptoms))
+  const now = JSON.stringify([show, i.state, i.looks?.length, i.closed])
+  if (now != drawn) { answer(i); drawn = now }            // don't rebuild what someone may be reading
+  charts(i.points || [], i.opened, [[i.opened, 'noticed'], ...(run?.diagnosis ? [[run.started + run.seconds, 'AI answers']] : []), ...(i.closed ? [[i.closed, 'over']] : [])])
+}
+addEventListener('resize', refresh)
+refresh()
+setInterval(() => { if (!state?.replaying) refresh() }, 2000)
+</script>
+</body>
+</html>
