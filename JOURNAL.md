@@ -240,3 +240,59 @@ healthy minute teaches the speed rules what normal is; the other four count fals
 - **Slowest 5%:** notices faster, within 5 s, but with 1 to 5 false alarms.
 - **Slowest 1%:** fastest and useless: more than 5 false alarms in 4 minutes.
 - **Speed rules miss both failing faults** completely, or even see an improvement.
+
+**At a glance:** the detector on the recording. It is never told what was broken.
+
+![The detector opening incidents](docs/media/cp4-detector.gif)
+
+*(A real recording, 4 times faster. Sharper version: [`cp4-detector.mp4`](docs/media/cp4-detector.mp4).)*
+
+**Results** (raw data in `experiments/cp4-alerts/`, recorded with code `9308f62`; all 16 rules: `uv run -m bench.alerts`). Seconds until
+noticed, 3 tries each, with 20 s of history:
+
+| Rule | slow-database | bad-deploy | payment-outage | False alarms in 4 healthy minutes |
+|---|---|---|---|---|
+| More than 5% failing | never | **3.7, 4.5, 4.4** | **4.5, 4.4, 4.4** | 0 |
+| Typical request slow | 13.7, 12.6, 12.4 | never | never | 0 |
+| **Slowest 5% slow** | **3.7, 2.6, 7.4** | never | never | **0** |
+| Slowest 1% slow | 3.7, 2.6, 2.4 | not reliably | not reliably | 2 (15 s in all) |
+
+![Which speed should an alert watch, and with how much history](docs/media/cp4-alerts.png)
+
+**Predictions:**
+
+| Prediction | Result | Right? |
+|---|---|---|
+| Failing rule within 6 s with any history, no false alarms | 4 s up to 30 s of history, but 9.5 s with 60 | Mostly: long history waters the failures down |
+| Typical speed: 8, 13 and 18 s, and missed with 60 s | 7.9, 12.9 and 17.9 s, and missed | Yes, all four |
+| Slowest 5%: within 5 s, but 1 to 5 false alarms | 2.4 to 7.4 s, **no** false alarms | No, better than expected |
+| Slowest 1%: more than 5 false alarms | 0 to 2 | No, but still the only rule that cried wolf |
+| Speed rules miss both failing faults | They do | Yes |
+
+**The winner, tried on fresh data.** The detector was built with the typical-request rule. It now watches the slowest 5%. Because that
+rule was picked on this recording, it had to prove itself on something new: 7 healthy minutes of live traffic at a quarter of the
+load gave **no false alarms**, and all 7 live checks pass again.
+
+| Noticed live after | Typical request (first version) | Slowest 5% (now) |
+|---|---|---|
+| slow-database | 22 s | **2 s** |
+| payment-outage (failing rule, unchanged) | 5 s | 5 s |
+| bad-deploy (failing rule, unchanged) | 10 s | 4 s |
+
+One try each, so the last two rows show how much luck there is in a single try.
+
+**What I learned:**
+- **Two alerts, not one.** Speed never sees the failing faults and failures never show the slow one.
+- **The middle is a slow witness.** The typical request only moves when half the history is bad. The slowest 5% move almost at once.
+- **Most of the 4 seconds is waiting for the metrics,** which are sent every 5 s. Sending more often is the way to be faster.
+- **More history means later, not better,** at least here: beyond 20 s nothing improved except the slowest 1%.
+- **The detector doesn't see bystanders either.** Restarts that cut off customers never showed up, as checkpoint 3 predicted.
+
+**Limits of this test:** 11 healthy minutes in total is short. Real shops have rush hours, and limits fixed by hand would need to
+move with them. The buckets are coarse too: everything under 5 ms looks the same, which hides small wobbles and helps the slowest 5%
+look calm.
+
+**Mistakes on the way:** my scoring counted some catches at 0.4 s. They were the previous fault, still inside the long history.
+Now a rule that is already firing when a fault starts gets no credit.
+
+**Checkpoint 4 done.** Next: checkpoint 5, the AI investigator.

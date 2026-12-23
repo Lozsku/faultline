@@ -3,7 +3,7 @@ Watches what customers experience and opens an incident when it goes wrong. It s
 
     uv run detect.py        # or let docker compose run it: docker compose logs -f detector
 
-Two questions for every page of the shop, over the last WINDOW seconds: how many requests fail, and how long does a typical one take?
+Two questions for every page of the shop, over the last WINDOW seconds: how many requests fail, and how long do the slowest 5% take?
 They are asked apart, because a failing shop answers quickly and would make the times look good.
 """
 import json
@@ -17,7 +17,7 @@ SERIES = 'http_server_request_duration_seconds_bucket{service_name="orders"}'
 EVERY = 2            # seconds between looks
 WINDOW = 20          # seconds of history in each look
 FAILING = 0.05       # more than this share of requests failing is an incident
-SLOW = {'/products': 10, '/customers/{customer_id}/orders': 10, '/orders': 125}  # typical milliseconds: about twice normal, plus 5
+SLOW = {'/products': 15, '/customers/{customer_id}/orders': 15, '/orders': 320}  # milliseconds for the slowest 5%: twice normal, plus 5
 ENOUGH = 5           # fewer requests than this say nothing
 CALM = 3             # this many looks without a symptom close the incident
 
@@ -63,11 +63,11 @@ def quantile(times, q):
 def symptoms(now, before):
     found = {}
     for page, (_, failing, times) in compare(now, before).items():
-        typical = quantile(times, 0.5)
+        slowest = quantile(times, 0.95)
         if failing > FAILING:
             found[f'{page} failing'] = f'{failing:.0%} of requests'
-        if typical and typical > SLOW.get(page, 1000):
-            found[f'{page} slow'] = f'{typical:.0f} ms, normally under {SLOW.get(page, 1000)}'
+        if slowest and slowest > SLOW.get(page, 1000):
+            found[f'{page} slow'] = f'slowest 5% take {slowest:.0f} ms or more, normally under {SLOW.get(page, 1000)}'
     return found
 
 

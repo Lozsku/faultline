@@ -49,3 +49,19 @@ the line they were about to use. And the first attempt to slow the database fail
 **Numbers for the screen.** 3 faults · 66% and 100% of purchases failing · 58 ms down to 4 · 200 crashes, 40 bystanders.
 
 **Visuals.** `cp3-seismograph.mp4` · `cp3-fingerprints.png` · `cp3-grafana.png`
+
+## Chapter 4: The smoke alarm
+
+**The hook.** An alarm that is too nervous gets ignored. One that is too calm lets the house burn. How do you find the middle?
+
+**What happened.** Fourteen minutes of shop life were recorded, with nine disasters. Then 16 different alarms all watched the same
+recording. The best one sees trouble within seconds and stayed quiet through every healthy minute.
+
+**The surprise.** I had already built the wrong one. Watching the typical customer sounds sensible, but it took 22 seconds live.
+Watching the unluckiest 5% took 2.
+
+**Behind the scenes.** Some alarms looked impossibly quick: 0.4 seconds. They were still ringing from the disaster before.
+
+**Numbers for the screen.** 16 alarms · 9 disasters · 22 s down to 2 · 0 false alarms in 11 healthy minutes.
+
+**Visuals.** `cp4-detector.mp4` · `cp4-alerts.png`

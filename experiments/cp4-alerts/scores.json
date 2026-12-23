@@ -1,0 +1,354 @@
+{
+ "failing, 10 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    null,
+    null,
+    null
+   ],
+   "bad-deploy": [
+    3.7,
+    4.5,
+    4.4
+   ],
+   "payment-outage": [
+    4.5,
+    4.4,
+    4.4
+   ]
+  }
+ },
+ "typical (median), 10 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    8.7,
+    7.6,
+    7.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 5%, 10 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    3.7,
+    2.6,
+    2.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 1%, 10 s": {
+  "false_alarms": 1,
+  "false_seconds": 20,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    3.7,
+    2.6,
+    2.4
+   ],
+   "bad-deploy": [
+    24.7,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "failing, 20 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    null,
+    null,
+    null
+   ],
+   "bad-deploy": [
+    3.7,
+    4.5,
+    4.4
+   ],
+   "payment-outage": [
+    4.5,
+    4.4,
+    4.4
+   ]
+  }
+ },
+ "typical (median), 20 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    13.7,
+    12.6,
+    12.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 5%, 20 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    3.7,
+    2.6,
+    7.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 1%, 20 s": {
+  "false_alarms": 2,
+  "false_seconds": 15,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    3.7,
+    2.6,
+    2.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    "leftover"
+   ],
+   "payment-outage": [
+    "leftover",
+    null,
+    null
+   ]
+  }
+ },
+ "failing, 30 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    null,
+    "leftover",
+    "leftover"
+   ],
+   "bad-deploy": [
+    3.7,
+    4.5,
+    4.4
+   ],
+   "payment-outage": [
+    4.5,
+    4.4,
+    4.4
+   ]
+  }
+ },
+ "typical (median), 30 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    18.7,
+    17.6,
+    17.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 5%, 30 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    3.7,
+    2.6,
+    7.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 1%, 30 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    3.7,
+    2.6,
+    2.4
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    "leftover",
+    null,
+    null
+   ]
+  }
+ },
+ "failing, 60 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    null,
+    "leftover",
+    "leftover"
+   ],
+   "bad-deploy": [
+    9.7,
+    9.5,
+    9.4
+   ],
+   "payment-outage": [
+    "leftover",
+    "leftover",
+    "leftover"
+   ]
+  }
+ },
+ "typical (median), 60 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    null,
+    null,
+    null
+   ],
+   "bad-deploy": [
+    null,
+    null,
+    null
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 5%, 60 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    8.7,
+    7.6,
+    7.4
+   ],
+   "bad-deploy": [
+    "leftover",
+    "leftover",
+    "leftover"
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "slowest 1%, 60 s": {
+  "false_alarms": 0,
+  "false_seconds": 0,
+  "healthy_seconds": 240,
+  "noticed_after": {
+   "slow-database": [
+    3.7,
+    2.6,
+    2.4
+   ],
+   "bad-deploy": [
+    "leftover",
+    "leftover",
+    "leftover"
+   ],
+   "payment-outage": [
+    null,
+    null,
+    null
+   ]
+  }
+ }
+}

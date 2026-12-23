@@ -48,8 +48,10 @@ def score(run, seen, rule):
     healthy = [f for t, f in fired if run['start'] + LEARN <= t < run['healthy_until']]
     noticed = defaultdict(list)
     for s in run['switched']:
-        hits = [t for t, f in fired if f and s['on'] <= t <= s['off']]
-        noticed[s['fault']].append(round(hits[0] - s['on'], 1) if hits else None)
+        during = [(t, f) for t, f in fired if s['on'] <= t <= s['off']]
+        hits = [t for t, f in during if f]
+        # firing from the very first second is the previous fault, or the restart, still in the window: not a catch
+        noticed[s['fault']].append('leftover' if during[0][1] else round(hits[0] - s['on'], 1) if hits else None)
     return {'false_alarms': sum(b and not a for a, b in zip([False] + healthy, healthy)),
             'false_seconds': sum(healthy), 'healthy_seconds': len(healthy), 'noticed_after': dict(noticed)}
 
