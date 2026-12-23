@@ -24,3 +24,47 @@ Time counts from when the customer wanted to arrive, so waiting is included.
 - **400/s:** near the limit of one Python process. Browse median rises to about 10 ms, orders to about 75 ms.
 - **Noise:** medians within 10% between repeats; the slowest 1% within 50%.
 - **Errors:** none at any rate. Exactly 12 declined cards every time.
+
+**At a glance:** looking takes about 2 ms, buying about 57 ms, and nothing fails.
+
+![Every dot is one customer](docs/media/cp1-normal.png)
+
+**Results** (average of 3 repeats; range in brackets; raw data in `experiments/cp1-normal/`, code `98edc07`; print them with
+`uv run -m bench.summary experiments/cp1-normal/rate*`):
+
+| Load | Browse, median | My orders, median | Buy, median | Buy, slowest 1% | Errors |
+|---|---|---|---|---|---|
+| 50/s | 3.3 ms (3.0-3.9) | 3.5 ms (3.1-4.2) | 60.2 ms (58.8-62.0) | 153 ms (150-157) | 0 |
+| 100/s | 2.2 ms (2.0-2.5) | 2.2 ms (2.1-2.5) | 57.1 ms (56.1-58.3) | 146 ms (145-147) | 0 |
+| 400/s | 1.8 ms (1.8-1.9) | 1.9 ms (1.8-1.9) | 55.3 ms (55.0-55.5) | 145 ms (143-145) | 0 |
+
+![8 times busier, and not slower](docs/media/cp1-load.png)
+
+**Predictions:**
+
+| Prediction | Result | Right? |
+|---|---|---|
+| 50/s and 100/s the same: browse 2 ms, buy 56 ms | Browse 3.3 and 2.2 ms, buy 60 and 57 ms | Half: the quieter shop was slower |
+| 400/s is near the limit: browse 10 ms, buy 75 ms | Browse 1.8 ms, buy 55 ms | No: not close to the limit |
+| Medians within 10% between repeats | Buy 5%, browse up to 26% | Half |
+| Slowest 1% within 50% | Buy 5%, browse up to 56% | Mostly |
+| No errors, 12 declined cards every time | Exactly that, 9 of 9 runs | Yes |
+
+**What I learned:**
+- **Buying is waiting for the bank.** The simulated bank alone has a median of 50 ms, so our own code adds about 5 to 10 ms.
+- **The busier shop was faster.** Probably because processors and connections doze off between customers and take a moment to
+  wake. The pretend customers were also sent later at 50/s (1.1 ms) than at 400/s (0.6 ms), which fits. Not tested further.
+- **Percentages mislead on small numbers.** Browse varies by 26% between repeats, but that is under 1 ms. An alert that says
+  "25% slower" would cry wolf, so checkpoint 4 needs limits in milliseconds as well.
+- **Noise floor:** from now on a change counts only above 1 ms for browsing medians and 5 ms for buying medians.
+
+**Limits of this test:** the real ceiling is unknown, only that it is above 400/s. Customers and shop share one laptop. Each load
+sees only 312 orders per run, so "slowest 1%" means 3 or 4 orders.
+
+**Mistakes on the way:**
+- The first database never started: Docker's virtual machine can't see this folder, so it mounted an empty directory instead of the
+  schema. Now everything is copied into the images and nothing is mounted.
+- The first busy-machine check compared numbers as text, so 5% counted as more than 25%. Testing the check itself caught it.
+- The first checks ran while another project was measuring on the same machine. The baseline waited until it was finished.
+
+**Checkpoint 1 done.** Next: checkpoint 2, logs, metrics and traces.
