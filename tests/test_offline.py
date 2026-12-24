@@ -45,6 +45,17 @@ def test_fresh_comparison():
     assert sum(not r[4] for r in rows) == 9                                                        # times the AI is asked
 
 
+def test_innocent_releases():
+    run = experiment('cp9-innocent')
+    rows = run.table(by_hand=True)
+    def count(group, who, what):
+        return sum(r[what][who] for r in rows if r[0] in group)
+    assert len(rows) == 21
+    assert [count(run.INNOCENT, who, 3) for who in run.WHO] == [12, 3, 10, 10]                     # innocent releases blamed, of 12
+    assert [count(run.GUILTY, who, 3) for who in run.WHO] == [9, 9, 9, 9]                          # guilty ones blamed, of 9
+    assert [count(run.INNOCENT, who, 2) for who in ('together-before', 'together-after', 'rules-after, ai-before')] == [0, 4, 3]
+
+
 # the rules
 
 @pytest.mark.parametrize('file', sorted((HOME / 'experiments').glob('cp7-*/*/rules/investigation.json')), ids=lambda f: f.parts[-3])
@@ -53,6 +64,12 @@ def test_rules_still_say_the_same(file):
     assert diagnose(saved['evidence'], doubt=False) == saved['diagnosis']
     changed = diagnose(saved['evidence']) != saved['diagnosis']
     assert changed == ('wrong-suspect' in file.parts[-3])       # doubting releases changes nothing but the trap
+
+
+@pytest.mark.parametrize('file', sorted((HOME / 'experiments/cp9-innocent').glob('*/rules-*/investigation.json')), ids=lambda f: '/'.join(f.parts[-3:-1]))
+def test_rules_of_checkpoint_9_still_say_the_same(file):
+    saved = json.loads(file.read_text())
+    assert diagnose(saved['evidence'], doubt=file.parts[-2] == 'rules-after') == saved['diagnosis']
 
 
 def release_of(changes, name='orders'):

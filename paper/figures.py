@@ -48,7 +48,7 @@ def wilson(share, n, z=1.96):
     return middle - half, middle + half
 
 
-first, fresh = load('cp7-proof'), load('cp7-together')
+first, fresh, innocent = load('cp7-proof'), load('cp7-together'), load('cp9-innocent')
 rows, read = first.results(), first.by_hand(first.results())
 table, fresh_read = fresh.table(), fresh.table(by_hand=True)
 
@@ -156,3 +156,27 @@ axes[0].text(2.4, 40, 'below 50%:\nthe agent is asked', fontsize=7.5, ha='right'
 axes[0].legend(loc='upper right')
 fig.tight_layout(w_pad=1.5)
 save(fig, 'confidence')
+
+# 5. Is the release to blame? -----------------------------------------------------------------------------------------
+fig, ax = plt.subplots(figsize=(FULL, 2.35))
+some, y = innocent.table(by_hand=True), 0
+for group, title, wrong in ((innocent.INNOCENT, 'innocent release', True), (innocent.GUILTY, 'guilty release', False)):
+    mine = [r for r in some if r[0] in group]
+    ax.text(-0.3, y - 0.05, title, ha='right', va='center', fontsize=8, fontweight='bold')
+    for i, who in enumerate(innocent.WHO):
+        ax.text(i * 3.8 + 1.5, y - 0.05, f'blamed {sum(r[3][who] for r in mine)} of {len(mine)}', ha='center', va='center', fontsize=8)
+    for case in group:
+        y += 1
+        ax.text(-0.3, y - 0.05, case, ha='right', va='center', fontsize=7.5)
+        for i, who in enumerate(innocent.WHO):
+            for n, r in enumerate(r for r in mine if r[0] == case):
+                fine = r[3][who] != wrong
+                cell(ax, i * 3.8 + n, y, fine, fine)
+    y += 1.4
+for i, title in enumerate(('rules, before', 'rules, comparing', 'agent, before', 'agent, instructed')):
+    ax.text(i * 3.8 + 1.5, -1.05, title, ha='center', fontsize=8)
+ax.set(xlim=(-3.2, 14.6), ylim=(y - 0.8, -1.5), xticks=[], yticks=[])
+ax.grid(visible=False)
+for side in ax.spines.values():
+    side.set_visible(False)
+save(fig, 'innocent')

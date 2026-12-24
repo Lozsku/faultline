@@ -49,7 +49,7 @@
 \begin{abstract}
 Language-model agents are increasingly proposed for finding the cause of incidents in running software. This report asks how
 often a small one is right, and whether it beats a short program of if--then rules. A shop of two services and a database is broken on purpose
-in 14 ways while simulated customers use it. A detector notices the damage, and an agent built on a free model (Gemini 3.5
+in 19 ways while simulated customers use it. A detector notices the damage, and an agent built on a free model (Gemini 3.5
 Flash-Lite) investigates with six read-only tools and must cite numbered evidence. Rules that read the same evidence were written
 before most of the faults existed. Predictions were written before each comparison. Over 30 incidents the agent beats the rules by 87\% to 80\% when only its label
 is scored. Once its explanations are read as well, it drops to 80\%, a tie: five times it chose the right category, ``bad data'', without noticing that all
@@ -58,7 +58,9 @@ were at least 50\% confident, whereas the agent was at least 90\% confident in 1
 and the agent only when they are unsure. On 25 fresh incidents, including five new kinds of fault, that combination was right 76\% of the
 time, against 72\% for the agent alone and 56\% for the rules, with 64\% fewer agent investigations. The one-incident lead over the agent is
 within chance; the saving is not explained by lost accuracy. A harmless release placed just before an unrelated fault misled both, three times out of
-three. The samples are small, the faults home-made, and the explanations were judged by a language model that was not blinded.
+three. A third test, on 21 further incidents, asked whether they can learn to doubt a release. Rules that compare the changed lines with the failing step blamed 3 of 12 innocent
+releases instead of 12 and still caught all 9 guilty ones. An instruction to make the same comparison left the agent where it was, at 10 of 12.
+The samples are small, the faults home-made, and the explanations were judged by a language model.
 \end{abstract}
 
 % =====================================================================================================================
@@ -75,12 +77,13 @@ harder faults were built. What counts as correct, and a prediction of the outcom
 
 \paragraph{Contributions.}
 \begin{itemize}
-\item A small, complete testbed: a shop, a detector, 14 injectable faults, an agent, a rule-based rival and a dashboard, in about 1,100 lines of Python
+\item A small, complete testbed: a shop, a detector, 19 injectable faults, an agent, a rule-based rival and a dashboard, in about 1,200 lines of Python
 (Figure~\ref{fig:system}, Table~\ref{tab:faults}).
 \item A comparison on 30 incidents in which the agent's lead exists only while labels are scored and disappears when its reasons are read
 (\S\ref{sec:first}).
 \item A comparison of stated confidence, which is informative for the rules and nearly useless for the agent (\S\ref{sec:confidence}).
-\item A test, on 25 fresh incidents, of the combination those results suggested, including a fault designed to break it (\S\ref{sec:together}), and a ledger of predictions and
+\item A test, on 25 fresh incidents, of the combination those results suggested, including a fault designed to break it (\S\ref{sec:together}).
+\item A test of whether rules and agent can learn to doubt an innocent release without missing guilty ones (\S\ref{sec:innocent}), and a ledger of predictions and
 outcomes (\S\ref{sec:predictions}).
 \end{itemize}
 
@@ -93,7 +96,7 @@ outcomes (\S\ref{sec:predictions}).
 \node[box, right=10mm of customers] (orders) {orders\\[-1pt]{\footnotesize service}};
 \node[box, right=7mm of orders] (payments) {payments\\[-1pt]{\footnotesize service}};
 \node[box, right=7mm of payments] (db) {database\\[-1pt]{\footnotesize 1M past orders}};
-\node[box, right=12mm of db, draw=red!70!black] (faults) {faults\\[-1pt]{\footnotesize 14 kinds}};
+\node[box, right=12mm of db, draw=red!70!black] (faults) {faults\\[-1pt]{\footnotesize 19 kinds}};
 \node[draw, dashed, rounded corners=3pt, fit=(orders)(payments)(db), inner sep=4pt] (shop) {};
 \node[part, below=11mm of payments] (watch) {logs, metrics, traces};
 \node[part, below=11mm of customers] (detect) {detector\\[-1pt]{\footnotesize are customers hurt?}};
@@ -153,7 +156,7 @@ Slowest 1\% & 3.7, 2.6, 2.4 & unreliable & unreliable & 2 \\
 \end{tabular}
 \end{table}
 
-\paragraph{Faults.} Table~\ref{tab:faults} lists all 14, in three groups by when they were built. No log line, setting or file that the investigators can see names a fault. In addition, a harmless
+\paragraph{Faults.} Table~\ref{tab:faults} lists all 19, in four groups by when they were built. No log line, setting or file that the investigators can see names a fault. In addition, a harmless
 release of \code{payments} (a reworded log line, about five minutes old) is always in the deployment history, so ``something was deployed'' proves nothing.
 
 \begin{table}[t]
@@ -184,6 +187,13 @@ read-only-db & database switched to read-only & only purchases fail & *: configu
 slow-payments & new release waits 0.5\,s per purchase & & payments: code change \\
 database-down & database stopped & everything fails & database: service down \\
 wrong-suspect & bad-prices just after a harmless release of \code{orders} & the innocent release & *: bad data \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Releases: for the third comparison}} \\
+innocent-log & slow-bank after a release that rewords a log line & the innocent release & bank or payments: slow dependency \\
+innocent-page & read-only-db after a release that changes another page & the innocent release & *: configuration \\
+innocent-nearby & read-only-db after a harmless change next to the crash & the innocent release & *: configuration \\
+wrong-unit & new release multiplies totals by 100,000 & same error as wrong-suspect & orders: code change \\
+bad-log-line & new release changes only a log line, which crashes & looks harmless & orders: code change \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -198,16 +208,16 @@ line gets an identifier such as E2.4. Because traces arrive about ten seconds la
 
 \paragraph{Agent.} The agent alternates between reasoning and tool calls, in the manner of ReAct \citep{yao2022react}. It uses Gemini 3.5 Flash-Lite through its free tier, chosen for speed and availability. It has at most eight
 turns and then must submit up to three ranked causes, each with a place, a kind, a confidence, an explanation and the identifiers of its evidence, and a suggested fix. A diagnosis that cites nothing, or an identifier that was never shown, is
-sent back. Its instructions warn that two events close in time need not be cause and effect. After a first test, the answer ``nothing is wrong'' and one line about it were added; nothing has changed since then, before either comparison.
+sent back. Its instructions warn that two events close in time need not be cause and effect. After a first test, the answer ``nothing is wrong'' and one line about it were added; nothing changed after that in the first two comparisons.
 
 \paragraph{Rules.} The rival is a 101-line program that calls all six tools once and applies conditions in a fixed order: a service that is not running, queries waiting for a lock, a
-crash that was not there before, a step at least three times and 5\,ms slower than before. It blames a release only if it is less than a minute old. Each rule carries a
+crash that was not there before, a step at least three times and 5\,ms slower than before. It blames a release only if it is less than a minute old. (For the third comparison it grew to 136 lines, \S\ref{sec:innocent}.) Each rule carries a
 confidence that was set by hand; when customers are hurt but no specific cause fits, it is 40\% or less. The rules give a one-line explanation and no fix.
 
 \paragraph{Scoring.} An answer is correct \emph{by label} if its first cause has the right place and kind; for two-at-once, both causes must be named. The accepted labels were fixed before each comparison. Afterwards, every
 explanation of the agent was read, and the verdict was changed where it clearly contradicted the label (\emph{after reading}). For the second comparison, a sentence saying what
 the explanation must contain was also fixed beforehand for each new fault. \textbf{The reader was a language model}, Claude. It was not independent of the project: it knew the true
-cause and which answers were the agent's. It gave a reason for each of the seven changes, and all 85 answers are published next to the true causes so that they can be checked. No person has verified the verdicts yet.
+cause and which answers were the agent's. It gave a reason for each changed verdict, and all 127 answers are published next to the true causes so that they can be checked. No person has verified the verdicts yet.
 
 \paragraph{Protocol.} Code, accepted labels and predictions were committed before each comparison. Incidents run in random order, at least 65\,s apart, and start only when the shop is healthy.
 
@@ -246,7 +256,7 @@ cases and are not independent. The rules' explanations are fixed sentences tied 
 read the pattern from the logs in 6 of 6 answers. No rule covers bad-prices. In return, the agent missed the lock in 3 of 6 answers and the second of two faults in 2 of 6, which the rules never did. The rules
 needed 0.8\,s (median), the agent 11.7\,s and 6,400 tokens.
 
-\paragraph{Citations did not prevent errors.} In all 85 investigations of this study, the check for invented evidence never had to reject an answer. All 19 wrong
+\paragraph{Citations did not prevent errors.} In all 85 investigations of the first two comparisons, the check for invented evidence never had to reject an answer. All 19 wrong
 answers cited lines that exist. In an earlier, smaller test the agent twice blamed the harmless release for a payment outage, by connecting two true lines, ``deployed five
 minutes ago'' and ``exited 29 seconds ago''. A citation shows where a claim comes from. It does not show that the conclusion follows.
 
@@ -255,7 +265,7 @@ minutes ago'' and ``exited 29 seconds ago''. A citation shows where a claim come
 \label{sec:confidence}
 
 In the first comparison the rules were at least 50\% confident 24 times and right each time; all six misses came with 40\% or less. The agent was at least 90\% confident in 58 of 60 answers, 11 of them wrong.
-Figure~\ref{fig:confidence} shows both comparisons together. Below 50\%, the rules were right 0 of 15 times, above it 38 of 40. The agent said 100\% in 64 of 85 answers and was
+Figure~\ref{fig:confidence} shows the first two comparisons together. Below 50\%, the rules were right 0 of 15 times, above it 38 of 40. The agent said 100\% in 64 of 85 answers and was
 right in 51 of those (80\%), hardly different from its overall 78\%. Such overconfidence is known from other tasks \citep{xiong2023uncertainty}.
 
 The rules owe their advantage to a simple property: a rule that does not match says so. Their numbers are not calibrated probabilities, only a hand-made order that separates ``a
@@ -264,7 +274,7 @@ specific pattern fits'' from ``something is wrong here''.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/confidence.pdf}
-\caption{Stated confidence of the first cause and correctness after reading, both comparisons. Labels give correct answers out of all answers at that level.}
+\caption{Stated confidence of the first cause and correctness after reading, first two comparisons. Labels give correct answers out of all answers at that level.}
 \label{fig:confidence}
 \end{figure}
 
@@ -322,6 +332,35 @@ agent's answer was correct. Most of the 33\,s is spent waiting for telemetry to 
 (Figure~\ref{fig:incident}). Both answers were correct. The system only suggests; nothing it does can change the shop.
 
 % =====================================================================================================================
+\section{Can they learn to doubt a release?}
+\label{sec:innocent}
+
+\paragraph{Two changes.} The rules now compare the lines a release changed with what fails: the crashed line of the shop's own code, or the failed or slow query. Changed version numbers and log lines are innocent, a changed query can
+only hurt itself, and any other line must share a word with what fails. A crash on a changed line is always guilty, and without knowledge of the failing step the release stays a suspect. The agent got the
+same idea as one more instruction: ``Before you blame a release, name the changed line and say how it leads to the step that fails. If you cannot, the release is innocent: look for another cause.''
+
+\paragraph{Setup.} A rule that never blames a release would pass wrong-suspect, so guilty releases were tested as well. In 12 of 21 fresh incidents an innocent release went out seconds before an unrelated fault; in 9 the release was the cause.
+One pair are twins: wrong-suspect and wrong-unit produce the same error, but only in the second did the release do it. In innocent-nearby, the harmless change sits beside the crash, where a comparison of words was expected to fail. Rules and agent each answered every incident with and without
+their change. The old and new rules read identical evidence; the two agents investigated at the same moment. The agent's 42 explanations were judged from a shuffled list that did not say which version wrote them.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/innocent.pdf}
+\caption{Third comparison: who blames the release? Filled: right about the release. Crossed: an innocent release is blamed. Being right about the release does not mean that the true cause was found.}
+\label{fig:innocent}
+\end{figure}
+
+\paragraph{The comparison works, the advice does not.} The rules went from blaming 12 of 12 innocent releases to 3, and still blamed all 9 guilty ones (Figure~\ref{fig:innocent}). They told the twins apart six times out of six. The three left are all innocent-nearby. The agent blamed
+10 of 12 with and without the instruction. It did not lack the evidence. At least eight of its 42 explanations describe a change that was never made: three say that the release altered the bank's response time, when
+the only change was the wording of a log line. Asked to name the changed line, it often produced a reason instead of a check.
+
+\paragraph{A suspect hides the answer.} In the second comparison the agent recognised the read-only database three times out of three. With an innocent release beside the same fault it did so in 1 of 12 answers, although the
+error message was the same.
+
+\paragraph{Clearing the suspect is not finding the cause.} The new rules cleared nine releases. In three they went on to name the slow bank. The other six incidents went to the agent, which, without the instruction, blamed the release after all in five.
+Rules first and then the agent found the true cause in 0 of 12 innocent-release incidents before, in 3 with the new rules, and in 4 with both changes. The system keeps the new rules. It does not use the instruction: two correct answers against none may be luck, and just as many innocent releases were blamed.
+
+% =====================================================================================================================
 \section{How good were the predictions?}
 \label{sec:predictions}
 
@@ -349,6 +388,9 @@ First comparison & At least 10 agent answers wrong at 80\% confidence or more & 
 Second comparison & Rules 15, agent 17, rules first 19 of 25 & 14, 18, 19 & \half \\
 Second comparison & The agent misses every wrong-suspect and at least one wrong-address & three and two & \cmark \\
 Second comparison & Rules confident and wrong in all three wrong-suspects & in two & \half \\
+Third comparison & Rules blame 12 of 12 innocent releases before, 3 after, and 9 of 9 guilty ones & exactly that & \cmark \\
+Third comparison & Agent blames 6 innocent releases before, 5 after & 10, 10 & \xmark \\
+Third comparison & Rules first finds the cause in 6 of 12 with both changes & 4 & \xmark \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -371,21 +413,23 @@ this. \citet{fang2025rethinking} show that simple rules can rival published mode
 
 \section{Limitations}
 
-\textbf{Size.} There are 55 incidents in total and at most four of any kind. The intervals in Figure~\ref{fig:scores} span 25 to 36 points, and they treat a hand-picked set of faults as if it were a random sample.
+\textbf{Size.} There are 76 incidents in total and at most six of any kind. The intervals in Figure~\ref{fig:scores} span 25 to 36 points, and they treat a hand-picked set of faults as if it were a random sample.
 \textbf{Realism.} The shop has two services, and all faults were injected at full strength. Real incidents are larger, messier and start slowly.
 \textbf{Independence.} Faults, rules, predictions and accepted labels come from the same source. Ideas for harder faults existed when the rules were written, which may favour them.
-\textbf{Judging.} A language model judged the explanations, without blinding, and only the agent's answers could lose or gain by it. Some verdicts are open to argument. The explanations for read-only-db
+\textbf{Judging.} A language model judged the explanations, in the first two comparisons without blinding, and only the agent's answers could lose or gain by it. Some verdicts are open to argument. The explanations for read-only-db
 place the read-only setting on the connection of \code{orders} rather than on the database as a whole, and the accepted answer for wrong-address also lists an innocent release as a second cause. If these four were rejected, the agent would fall to
 14 of 25 and the combination to 15, level with the rules within one incident. The conclusion that the agent helps with unforeseen faults rests on these readings.
 \textbf{Unexplained variation.} In earlier tests with the right alarm, the agent solved the payment outage in only 3 of 6 tries, with the same decoy and all but one line of the same instructions; in the first comparison it solved 6 of 6. A single evening's score should not be taken as fixed.
+\textbf{Releases.} The rule that compares changed lines and the releases it was tested on have the same author, who knew which case it would miss. Real releases touch many lines, and sharing a word with the failing step will then say less.
+\textbf{Interruption.} The third comparison stopped after 15 incidents, when the free daily quota of the model ran out, and was completed about an hour later with the same code.
 \textbf{One model.} Only one small, free model was evaluated in the comparisons. A stronger one may avoid some of these errors.
 
 \section{Conclusion}
 
 Whether the agent beat a 101-line program depended on what was scored. By label it did; once its reasons were read, it did not. For anyone who acts on a diagnosis the reason matters, because the fix
 follows from it. The most useful difference between the two was not accuracy but self-knowledge: the rules were silent when nothing fitted, and that was enough to decide when a language model is worth asking. On fresh
-incidents this kept the agent's accuracy at about a third of its investigations. The clearest weakness left is shared by both. A recent change is an attractive suspect, and neither asked whether what it changed could have caused
-the damage. Making them ask is the next experiment. The prediction left here is that a rule comparing the changed lines with the failing step will fix the trap for the rules, and that a further sentence in the prompt will not fix it for the agent.
+incidents this kept the agent's accuracy at about a third of its investigations. The clearest weakness was shared by both. A recent change is an attractive suspect, and neither asked whether what it changed could have caused
+the damage. A program can be made to ask, and that cleared nine of twelve innocent releases without freeing a guilty one. Asking the agent to ask changed nothing. The next step is to let the program do the checking for the agent, by telling it which releases are already cleared, or by not showing them.
 
 \clearpage
 \bibliographystyle{plainnat}
@@ -458,7 +502,7 @@ healthy cases.
 
 \section{Reproducibility}
 
-{\sloppy Each investigation is stored under \code{experiments/} with its evidence, tool calls and answer. The tests recompute the scores of both comparisons from these files. All agent answers, with the true causes and verdicts, are in \code{experiments/answers.md}.\par}
+{\sloppy Each investigation is stored under \code{experiments/} with its evidence, tool calls and answer. The tests recompute the scores of all three comparisons from these files. All agent answers, with the true causes and verdicts, are in \code{experiments/answers.md}.\par}
 {\small
 \begin{verbatim}
 uv run pytest                                             # no Docker or key needed
@@ -467,6 +511,7 @@ docker compose up --build                                 # the shop
 uv run faults.py on wrong-suspect                         # break it
 PYTHONPATH=. uv run experiments/cp7-proof/run.py score    # first comparison
 PYTHONPATH=. uv run experiments/cp7-together/run.py score # second comparison
+PYTHONPATH=. uv run experiments/cp9-innocent/run.py score # third comparison
 PYTHONPATH=. uv run paper/figures.py                      # the figures of this report
 \end{verbatim}}
 

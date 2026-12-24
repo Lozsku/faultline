@@ -129,7 +129,7 @@ def table(by_hand=False):
         runs = answers(case, number)
         first = {who: causes(r)[0] for who, r in runs.items()}
         ok = {who: hand.get(f'{number}-{case}/{who}', [proof.right(case, causes(r))])[0] for who, r in runs.items()}
-        blames = {who: c['kind'] == 'code change' for who, c in first.items()}
+        blames = {who: hand.get(f'{number}-{case}/{who}', [0, 0, c['kind'] == 'code change'])[2] for who, c in first.items()}
         for name, rules, ai in (('together-before', 'rules-before', 'ai-before'), ('together-after', 'rules-after', 'ai-after'), ('rules-after, ai-before', 'rules-after', 'ai-before')):
             speaks = rules if sure(runs[rules]) else ai
             ok[name], blames[name] = ok[speaks], blames[speaks]

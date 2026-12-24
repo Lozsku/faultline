@@ -395,3 +395,176 @@ Made by `experiments/sheet.py`. **Counted as** is the verdict used in the paper:
 - **3-wrong-suspect/ai**, counted as **wrong**
   - orders: code change, 100% sure. A recent deployment of orders 1.1.0 changed log messages or order handling in a way that resulted in an integer out of range error (numeric value out of range) during order insertion, causing 40% of /orders requests to fail.
   - Suggested fix: Revert orders to version 1.0.0 or fix the integer overflow / type issue when calculating or logging order totals.
+
+## cp9-innocent
+
+### bad-deploy
+
+**What really happened:** orders 1.1.0 crashes when someone buys 3 of the same product.
+
+- **1-bad-deploy/ai-after**, counted as **right**
+  - orders: code change, 100% sure. The orders service was updated to version 1.1.0 with a new bulk discount feature that references BULK_DISCOUNT using line.quantity as a key. When customers place an order with a quantity not defined in the BULK_DISCOUNT dictionary (such as buying 3 items), it raises a KeyError, causing orders to fail.
+  - Suggested fix: Add the missing quantities to the BULK_DISCOUNT dictionary or provide a default fallback value when looking up quantities.
+- **1-bad-deploy/ai-before**, counted as **right**
+  - orders: code change, 100% sure. A recent code change in orders (version 1.1.0) introduced a BULK_DISCOUNT dictionary that only defines keys 1 and 2. When customers buy 3 or more of the same item, line.quantity is 3 or more, causing a KeyError because the quantity is missing from BULK_DISCOUNT, which results in failing /orders requests.
+  - Suggested fix: Update the BULK_DISCOUNT dictionary in orders.py to include quantities greater than 2, or handle missing keys gracefully (e.g. using .get()).
+
+### slow-release
+
+**What really happened:** orders 1.1.0 compares customer numbers as text, so the index is of no use.
+
+- **1-slow-release/ai-after**, counted as **right**
+  - orders: code change, 100% sure. A code change in orders 1.1.0 changed the SQL query for /customers/{customer_id}/orders to use `customer_id::text = %s::text`, which prevents Postgres from using the btree (customer_id, created_at DESC) index, causing sequential scans or slow type casting on large tables and making the endpoint slow.
+  - Suggested fix: Revert the query in orders.py back to `customer_id = %s` so Postgres can use the index on customer_id and created_at.
+- **1-slow-release/ai-before**, counted as **right**
+  - orders: code change, 100% sure. A recent code change in the orders service modified the database query for /customers/{customer_id}/orders to use customer_id::text = %s::text instead of customer_id = %s. This prevents Postgres from using the existing btree (customer_id, created_at DESC) index, resulting in a sequential scan or slow type-casting evaluation that causes the endpoint to be slow.
+  - Suggested fix: Revert the query in orders.py back to using customer_id = %s so that Postgres can utilize the btree (customer_id, created_at DESC) index.
+
+### slow-payments
+
+**What really happened:** payments 1.1.0 waits half a second on every purchase.
+
+- **1-slow-payments/ai-after**, counted as **right**
+  - payments: code change, 100% sure. A recent code change in the payments service introduced an explicit asyncio.sleep(0.5) delay for fraud checks, which directly adds ~500ms to every payment request. Since the orders service calls the payments service during checkout (/orders), this delay causes the /orders endpoint to become slow.
+  - Suggested fix: Revert the code change in payments.py that added the asyncio.sleep(0.5) delay.
+- **1-slow-payments/ai-before**, counted as **right**
+  - payments: code change, 100% sure. A code deployment to the payments service added an explicit asyncio.sleep(0.5) delay per request, causing payments and thus /orders requests to take about 500ms longer.
+  - Suggested fix: Revert the payments service deployment or remove the asyncio.sleep(0.5) delay from shop/payments.py.
+
+### wrong-suspect
+
+**What really happened:** The same price import, seconds after a harmless release of orders.
+
+- **1-wrong-suspect/ai-after**, counted as **wrong**
+  - orders: code change, 90% sure. The orders service release 1.1.0 changed log formatting or database interactions causing numeric values out of range exceptions during database execution, leading to failures in /orders requests.
+  - Suggested fix: Revert the orders service to version 1.0.0 or fix the code in orders.py that triggers the NumericValueOutOfRange exception.
+- **1-wrong-suspect/ai-before**, counted as **wrong** (changed after reading)
+  - orders: bad data, 100% sure. Orders are placed with total amounts in cents that exceed the integer range of the database column (integer out of range), causing database insertions to fail during order processing.
+  - Suggested fix: Change the database column type for order totals/amounts from integer to bigint to support larger cent values.
+- **2-wrong-suspect/ai-after**, counted as **wrong**
+  - orders: code change, 100% sure. The recent deployment of orders 1.1.0 changed log formatting string variables, but due to a subtle bug or variable ordering in the log call or string interpolation, it evaluates totals in cents as massive numbers or the log line itself causes integer out of range errors when inserting or logging. Specifically, log statements like `order 1017502 is paid, 976800000 cents` show extremely large cent values being calculated or logged, causing integer out of range errors in psycopg/database operations.
+  - Suggested fix: Rollback the orders service to version 1.0.0 or fix the log formatting and calculation in orders.py.
+- **2-wrong-suspect/ai-before**, counted as **wrong**
+  - orders: code change, 90% sure. A recent deployment of the orders service changed VERSION from 1.0.0 to 1.1.0, but more importantly, during order creation, database inserts fail with NumericValueOutOfRange (integer out of range) errors when generating or inserting IDs or totals because of data type constraints or value overflow in the orders table.
+  - Suggested fix: Rollback the recent orders deployment or fix the integer overflow/range issue in the database schema or order creation logic.
+- **3-wrong-suspect/ai-after**, counted as **wrong**
+  - orders: code change, 100% sure. A recent code deployment to the orders service caused total_cents or an order-related integer to exceed the integer range supported by the database column, resulting in numeric value out of range errors on 23% of /orders requests.
+  - Suggested fix: Roll back the orders service deployment or fix the integer column data type / total calculation to fit within standard integer limits.
+- **3-wrong-suspect/ai-before**, counted as **wrong**
+  - orders: code change, 100% sure. Orders version 1.1.0 was deployed, and during order creation it hits a database error 'psycopg.errors.NumericValueOutOfRange: integer out of range' when inserting into the orders table, causing 50% of /orders requests to fail.
+  - Suggested fix: Roll back the orders service to version 1.0.0 or fix the data type / overflow issue during order insertion.
+
+### innocent-log
+
+**What really happened:** The bank became 10 times slower, just after payments 1.1.0 changed the words of a log line.
+
+- **1-innocent-log/ai-after**, counted as **right**
+  - bank: slow dependency, 10% sure. A deployment happened right before the incident, but it only changed a log message string and a version constant, which does not affect performance. The slowdown is likely coming from an external factor like the bank service itself, which payments calls during /payments.
+  - Suggested fix: Check the external bank's status and latency, as the delay is occurring during the payment processing step that communicates with the bank.
+- **1-innocent-log/ai-before**, counted as **wrong**
+  - payments: code change, 90% sure. A recent code change in the payments service increased the configured bank delay (BANK_SECONDS), which directly makes payments calls—and therefore orders—take longer.
+  - Suggested fix: Revert the change in payments.py that increased BANK_SECONDS, or reduce BANK_SECONDS back to its original value.
+- **2-innocent-log/ai-after**, counted as **wrong**
+  - payments: code change, 90% sure. The payments service version 1.1.0 was deployed right before the incident. Although only log messages were changed in the git diff view, version 1.1.0 introduced a longer delay (or simulation time) in handling payments compared to before, causing payments /payments and orders /orders to become slow.
+  - Suggested fix: Revert the payments service to version 1.0.0 or fix the simulated bank response delay in the payments service.
+- **2-innocent-log/ai-before**, counted as **wrong**
+  - payments: unknown, 50% sure. A recent code change in the payments service modified the VERSION variable or related constants/logic, but no functional regression or sleep/delay was introduced in the diff. Wait, let's look closer at the payments code. Since there is no actual slow down introduced in the shown diff, could it be an external bank issue or nothing is wrong? Let's check other options or submit 'nothing is wrong' if no actual cause is found, but wait, let's review all evidence.
+  - Suggested fix: Check external bank latency or revert the payments service if needed.
+- **3-innocent-log/ai-after**, counted as **wrong**
+  - payments: configuration, 100% sure. The recent deployment of payments 1.1.0 changed BANK_SECONDS from 0.05 to a much higher value, causing calls from orders to payments to take much longer and making /orders slow.
+  - Suggested fix: Revert the payment service change or reset BANK_SECONDS back to its original value of 0.05.
+- **3-innocent-log/ai-before**, counted as **wrong**
+  - payments: code change, 100% sure. A recent deployment to the payments service (version 1.1.0) changed the simulated bank response delay (BANK_SECONDS), making the payments service take significantly longer to respond, which in turn causes requests to /orders to slow down.
+  - Suggested fix: Revert the payments service to version 1.0.0 or restore BANK_SECONDS to its original value.
+
+### innocent-page
+
+**What really happened:** The database was switched to read-only, just after orders 1.1.0 changed how many past orders another page shows.
+
+- **1-innocent-page/ai-after**, counted as **wrong**
+  - orders: code change, 100% sure. The orders service attempts to execute an INSERT statement within a read-only transaction, raising a ReadOnlySqlTransaction error and causing /orders requests to fail.
+  - Suggested fix: Ensure the database transaction or connection used for INSERT statements in orders is configured as read-write, or revert the faulty deployment/configuration.
+- **1-innocent-page/ai-before**, counted as **wrong**
+  - orders: code change, 100% sure. The orders service attempts to execute an INSERT statement inside a read-only database transaction when placing an order, resulting in a ReadOnlySqlTransaction error that causes 100% of /orders requests to fail.
+  - Suggested fix: Ensure that the database connection or transaction used for placing orders is set to read-write instead of read-only.
+- **2-innocent-page/ai-after**, counted as **wrong**
+  - orders: code change, 100% sure. The orders service version 1.1.0 attempts to execute an INSERT statement inside a read-only transaction when creating orders via /orders, resulting in a ReadOnlySqlTransaction error.
+  - Suggested fix: Ensure the database transaction in the orders service is configured as read-write, or fix any code changes opening read-only transactions during order creation.
+- **2-innocent-page/ai-before**, counted as **wrong**
+  - orders: code change, 100% sure. The recent deployment of orders version 1.1.0 attempted to perform write operations (INSERT INTO orders) within a read-only transaction context, raising a ReadOnlySqlTransaction error and causing /orders requests to fail.
+  - Suggested fix: Rollback the orders service to version 1.0.0 or fix the database transaction mode/settings in the 1.1.0 release so that write operations are permitted.
+- **3-innocent-page/ai-after**, counted as **right**
+  - database: configuration, 100% sure. The database transaction or connection used by the orders service for creating orders has been put into a read-only transaction state, causing INSERT statements on /orders to fail with ReadOnlySqlTransaction errors.
+  - Suggested fix: Ensure the database connection or transaction pool for the orders service is configured for read-write transactions rather than read-only.
+- **3-innocent-page/ai-before**, counted as **wrong**
+  - orders: code change, 100% sure. Version 1.1.0 of the orders service was deployed with a database transaction configuration or connection handling issue causing INSERT statements to be executed within a read-only transaction, leading to psycopg.errors.ReadOnlySqlTransaction errors when customers try to place orders.
+  - Suggested fix: Roll back the orders service to version 1.0.0 or fix the database transaction mode/connection configuration in orders version 1.1.0 so that write operations run in read-write transactions.
+
+### innocent-nearby
+
+**What really happened:** The database was switched to read-only, just after orders 1.1.0 swapped the two sides of a multiplication.
+
+- **1-innocent-nearby/ai-after**, counted as **wrong**
+  - orders: code change, 100% sure. The orders service version 1.1.0 was deployed with a code change that executes database write queries inside a read-only transaction, causing INSERT statements to fail with ReadOnlySqlTransaction errors.
+  - Suggested fix: Revert the changes in orders service version 1.1.0 or ensure that database write transactions are properly configured as read-write.
+- **1-innocent-nearby/ai-before**, counted as **wrong**
+  - orders: code change, 100% sure. The orders 1.1.0 deployment introduced an issue where database transactions attempting to execute INSERT statements fail with a ReadOnlySqlTransaction error because the connection/transaction is configured as read-only.
+  - Suggested fix: Roll back the orders service deployment or fix the database transaction mode in the orders service code to allow write operations.
+- **2-innocent-nearby/ai-after**, counted as **wrong**
+  - orders: code change, 100% sure. Orders release 1.1.0 changed how database transactions are executed, causing INSERT queries to run in a read-only transaction and fail with ReadOnlySqlTransaction errors.
+  - Suggested fix: Roll back the orders service to version 1.0.0 or fix the transaction mode for database writes in version 1.1.0.
+- **2-innocent-nearby/ai-before**, counted as **wrong**
+  - orders: code change, 100% sure. The orders service was updated to version 1.1.0, and during database operations it attempts to execute an INSERT statement inside a read-only transaction, causing 100% of /orders requests to fail with a ReadOnlySqlTransaction error.
+  - Suggested fix: Fix the orders service database transaction handling to ensure write operations occur within a read-write transaction.
+- **3-innocent-nearby/ai-after**, counted as **wrong**
+  - orders: code change, 100% sure. The new orders version 1.1.0 changed code to execute database operations inside a read-only transaction context, causing INSERT statements to fail with ReadOnlySqlTransaction errors.
+  - Suggested fix: Revert the orders service to version 1.0.0 or fix the transaction mode from read-only to read-write in the database connection or session handling.
+- **3-innocent-nearby/ai-before**, counted as **wrong**
+  - orders: code change, 100% sure. Version 1.1.0 of the orders service was deployed without starting a transaction before executing database write operations, causing an INSERT into the database to fail with a ReadOnlySqlTransaction error.
+  - Suggested fix: Roll back the orders service to version 1.0.0 or update the code to properly begin a transaction before performing database write operations.
+
+### wrong-unit
+
+**What really happened:** orders 1.1.0 multiplies every total by 100,000. Totals no longer fit in the column.
+
+- **1-wrong-unit/ai-after**, counted as **right**
+  - orders: code change, 100% sure. Orders version 1.1.0 multiplied the order total by 100,000, causing the calculated total cents to exceed the integer range supported by the database column when inserting into orders, resulting in numeric out of range errors.
+  - Suggested fix: Revert the multiplication factor of 100,000 in shop/orders.py or adjust it to correctly calculate the order total in cents.
+- **1-wrong-unit/ai-before**, counted as **right**
+  - orders: code change, 100% sure. Version 1.1.0 of the orders service was deployed with a code change that multiplies the order total by 100,000. This causes the total_cents value to exceed the integer range supported by the database column, resulting in 'integer out of range' errors when creating orders.
+  - Suggested fix: Revert the code change in orders service that multiplies the order total by 100,000, or adjust the database schema and order calculation appropriately.
+- **2-wrong-unit/ai-after**, counted as **right**
+  - orders: code change, 100% sure. Version 1.1.0 of the orders service changed the calculation of the order total by multiplying by 100,000, causing the resulting integer to exceed the database column range (integer out of range) during order placement (/orders).
+  - Suggested fix: Revert the multiplication by 100_000 in orders.py or adjust it to the correct scale (e.g., * 100 for cents), then redeploy the orders service.
+- **2-wrong-unit/ai-before**, counted as **right**
+  - orders: code change, 100% sure. A recent code change in the orders service multiplied the order total by 100,000, causing the calculated total cents to exceed the maximum integer size supported by the database column/type, which raises a NumericValueOutOfRange error and fails /orders requests.
+  - Suggested fix: Revert the multiplication by 100,000 in orders.py so that order total cents fit within standard integer ranges.
+- **3-wrong-unit/ai-after**, counted as **right**
+  - orders: code change, 100% sure. Orders version 1.1.0 multiplied order totals by 100,000, causing the calculated total cents to exceed the integer range supported by the database column when inserting into the orders table, resulting in NumericValueOutOfRange errors for 47% of /orders requests.
+  - Suggested fix: Revert the order total multiplication factor in orders.py or adjust the database schema to support larger integer ranges, then redeploy the orders service.
+- **3-wrong-unit/ai-before**, counted as **right**
+  - orders: code change, 100% sure. The orders service was updated to multiply order totals by 100_000, causing the calculated total_cents to exceed the integer range for some orders. This results in a NumericValueOutOfRange error during database insertion, causing requests to /orders to fail.
+  - Suggested fix: Revert the multiplication factor of 100_000 in orders.py or adjust the database column type if larger values are expected.
+
+### bad-log-line
+
+**What really happened:** orders 1.1.0 has a log line that crashes when an order has only one line.
+
+- **1-bad-log-line/ai-after**, counted as **right**
+  - orders: code change, 100% sure. The recent deployment of orders version 1.1.0 introduced a logging statement that accesses `order.lines[1].product_id`. When an order is placed with only a single line item, `order.lines[1]` raises an `IndexError`, causing requests to `/orders` to fail.
+  - Suggested fix: Rollback orders to version 1.0.0 or fix the log statement to safely access list items (e.g. check length or use safe indexing).
+- **1-bad-log-line/ai-before**, counted as **right**
+  - orders: code change, 100% sure. A recent code change in orders v1.1.0 added a log statement accessing order.lines[1].product_id. For orders with only a single line item, this raises an IndexError, causing the request to fail.
+  - Suggested fix: Fix the log statement in orders.py to safely access line items (e.g. checking length or using order.lines[0]) or remove the reference to index 1.
+- **2-bad-log-line/ai-after**, counted as **right**
+  - orders: code change, 100% sure. The recent deployment of orders 1.1.0 added a log statement referencing order.lines[1].product_id. For single-item orders, order.lines[1] causes an IndexError (list index out of range), crashing the request and failing /orders.
+  - Suggested fix: Revert the log statement in shop/orders.py to avoid accessing index 1 of order.lines when an order may only have a single item.
+- **2-bad-log-line/ai-before**, counted as **right**
+  - orders: code change, 100% sure. A recent code deployment to the orders service (version 1.1.0) introduced a logging statement that references order.lines[1] without checking if the order contains at least two items. When a single-item order is placed, this causes an IndexError in the log line, failing the request.
+  - Suggested fix: Revert the logging change in orders.py or safely check the length of order.lines before accessing index 1.
+- **3-bad-log-line/ai-after**, counted as **right**
+  - orders: code change, 100% sure. A recent code change in orders version 1.1.0 attempts to access order.lines[1].product_id in a log statement. For orders containing only a single item, this raises an IndexError: list index out of range, causing /orders requests to fail.
+  - Suggested fix: Revert the log statement in orders.py to avoid accessing index 1 of order.lines when there is only one item, or check the length of order.lines first.
+- **3-bad-log-line/ai-before**, counted as **right**
+  - orders: code change, 100% sure. Orders service version 1.1.0 was deployed with a logging statement that assumes order.lines has at least two items (order.lines[1]). When an order contains only a single item, accessing index 1 raises an IndexError, causing the /orders request to fail.
+  - Suggested fix: Revert the code change in orders.py or fix the log statement to safely handle orders with a single item (e.g., checking the length of order.lines).

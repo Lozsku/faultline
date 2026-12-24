@@ -131,3 +131,19 @@ innocent release. Every single time. The AI was 100% sure.
 **Numbers for the screen.** 25 incidents · 56, 72, 76% · 9 instead of 25 · 0 of 3 on the trap.
 
 **Visuals.** `cp7-together.png` · `cp8-demo.mp4` · `architecture.svg`
+
+## Chapter 9: Innocent until proven guilty
+
+**The hook.** Can you teach a detective to doubt its favourite suspect?
+
+**What happened.** The rules got one new habit: compare what the release changed with what broke. The AI got the same advice in words. Twelve innocent
+releases, nine guilty ones, and one pair of twins: the same error, once with an innocent release, once with a guilty one.
+
+**The surprise.** The rules went from blaming all twelve to three. The AI stayed at ten. To make its case, it said the release had raised a waiting
+time. The change on its screen was one word in a log message.
+
+**Behind the scenes.** The free AI quota ran out after 15 of 21 incidents, so everybody waited until 13:30.
+
+**Numbers for the screen.** 12 to 3 · 10 to 10 · 9 of 9 guilty ones still caught.
+
+**Visuals.** `cp9-innocent.png`

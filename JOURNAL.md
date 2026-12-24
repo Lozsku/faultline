@@ -619,3 +619,45 @@ which AI wrote them. What they must say was fixed first (`run.py`).
 - **AI, innocent releases blamed:** 6 of 12 before, 5 of 12 after. The instruction doesn't fix wrong-suspect: still at least 2 of 3.
 - **AI, guilty releases blamed:** 9 of 9 before, 8 of 9 after.
 - **Together, right cause with an innocent release:** 0 or 1 of 12 before, 6 of 12 after.
+
+### Results
+
+![Who blames an innocent release](docs/media/cp9-innocent.png)
+
+| | Rules before | Rules after | AI before | AI after |
+|---|---|---|---|---|
+| Innocent releases blamed, of 12 (lower is better) | 12 | **3** | 10 | **10** |
+| Guilty releases blamed, of 9 (higher is better) | 9 | 9 | 9 | 9 |
+| Right cause next to an innocent release, of 12 | 0 | 3 | 0 | 2 |
+
+Rules first and then the AI: 0 of 12 right before, 4 of 12 with both changes, 3 of 12 with only the rules changed.
+
+| Prediction | Result | Right? |
+|---|---|---|
+| Rules blame 12 innocent releases before, 3 after, all three innocent-nearby | Exactly that | Yes |
+| Rules still blame 9 of 9 guilty ones | 9 of 9 | Yes |
+| AI blames 6 innocent ones before, 5 after; at least 2 of 3 wrong-suspects | 10 and 10; all 3 | The instruction doesn't help: yes. How bad it is: no |
+| AI blames 9 guilty ones before, 8 after | 9 and 9 | Nearly |
+| Together right: 0 or 1 of 12 before, 6 after | 0 and 4 | No, too hopeful |
+
+**What I learned**
+- **A comparison beats advice.** The rules check the changed lines because the program makes them. The AI was told to, and wrote a reason instead of
+  checking. At least eight of its answers make up a change, for example that the release altered how long the bank takes (three times, when only a log line had changed) or
+  that it made the database transaction read-only.
+- **A release next to a fault costs the AI answers it can give.** It solved the read-only database 3 of 3 times in checkpoint 7b. With an innocent release
+  beside it, 1 of 12 answers. It is the same error message.
+- **Freeing the suspect is not finding the culprit.** The rules cleared 9 releases. In 3 they then found the slow bank. The other 6 went to the AI,
+  which blamed the release after all in 5.
+- **The hard case stays hard.** innocent-nearby changes the line next to the crash, and everybody blamed it, every time.
+- **Forgiving did not cost anything here:** wrong-unit and wrong-suspect give the same error, and the rules told them apart 6 of 6 times.
+
+**Decision:** the rules keep the comparison. The AI's instruction is not used: 2 right answers instead of 0 may be luck, and it blamed as many.
+
+**Limits**
+- I built the rule and the test cases, and knew which cases the rule would fail. Real changes are longer and touch many lines.
+- The right cause had to be found next to a release; how the new rule does without one is only checked on the 55 old incidents, where nothing changed.
+- The explanations were judged by an AI assistant (Claude) from a shuffled list without names. It could still guess from the text, and no person has checked.
+- **The run was interrupted.** The free quota of 500 requests a day ran out after 15 incidents. The other 6 ran about an hour later, after the reset, with the same code.
+  The interrupted incident was repeated and nothing of it was kept.
+
+**If I continued:** tell the AI which releases the rules have already cleared, or don't show them at all.

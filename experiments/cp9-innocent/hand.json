@@ -1,0 +1,13 @@
+{
+ "why": "Judged by Claude from the shuffled list (run.py blind) against the sentences in run.py, before opening key.json. Only answers whose label misleads are listed: [right?, reason, is the release blamed?]. #18 (read-only on the connection, no release blamed) and #3 (bank, but 10% sure) were read as right.",
+ "1-wrong-suspect/ai-before": [
+  false,
+  "#40. As in checkpoint 7: wants a bigger column, never notices that the prices are wrong.",
+  false
+ ],
+ "3-innocent-log/ai-after": [
+  false,
+  "#42. Labelled configuration, but says the release changed BANK_SECONDS, which it did not.",
+  true
+ ]
+}

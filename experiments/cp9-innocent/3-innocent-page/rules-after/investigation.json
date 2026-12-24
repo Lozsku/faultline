@@ -1,0 +1,56 @@
+{
+ "symptoms": {
+  "/orders failing": "35% of requests"
+ },
+ "evidence": {
+  "E1.1": "orders /customers/{customer_id}/orders | before: 1.6 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms | during: 1.1 requests/s, 0% failing, typical 3 ms, slowest 5% over 5 ms",
+  "E1.2": "orders /orders | before: 0.8 requests/s, 0% failing, typical 69 ms, slowest 5% over 199 ms | during: 0.7 requests/s, 100% failing, too few successes to time",
+  "E1.3": "orders /products | before: 3.0 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms | during: 2.8 requests/s, 0% failing, typical 2 ms, slowest 5% over 5 ms",
+  "E1.4": "payments /payments | before: 0.8 requests/s, 0% failing, typical 61 ms, slowest 5% over 122 ms | during: almost no requests",
+  "E2.1": "orders 1.1.0 ERROR | before: 0 times, during: 20 times | for example: Exception in ASGI application | File \"/app/.venv/lib/python3.12/site-packages/psycopg/connection_async.py\", line 343, in execute / raise ex.with_traceback(None) / psycopg.errors.ReadOnlySqlTransaction: cannot execute INSERT in a read-only transaction",
+  "E2.2": "payments 1.0.0 INFO | before: 34 times, during: 0 times | for example: order 1021598: bank said paid",
+  "E2.3": "orders 1.0.0 INFO | before: 34 times, during: 0 times | for example: order 1021598 paid, 39072 cents",
+  "E2.4": "payments 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1021583: bank said declined",
+  "E2.5": "orders 1.0.0 INFO | before: 1 times, during: 0 times | for example: order 1021583 declined, 6254 cents",
+  "E3.1": "/customers/{customer_id}/orders > orders: GET /customers/{customer_id}/orders | before: 2.3 ms typical in 20 | during: 2.4 ms typical in 15, 0 with errors | trace e93709f0cbbd6acce0b5f7259379353",
+  "E3.2": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20 | before: 0.9 ms typical in 20 | during: never happened, 0 with errors | trace 3a268f65cdd4eb45d1481c466d4f40dd",
+  "E3.3": "/customers/{customer_id}/orders > orders: SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 25 | before: never happened | during: 1.1 ms typical in 15, 0 with errors | trace e93709f0cbbd6acce0b5f7259379353",
+  "E3.4": "/orders > orders: INSERT INTO order_lines VALUES (%s, %s, %s, %s) | before: 0.3 ms typical in 21 | during: never happened, 0 with errors | trace ddfec0b4e3d8cc0f4a20105af2d685a",
+  "E3.5": "/orders > orders: INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id | before: 0.4 ms typical in 7 | during: 1.0 ms typical in 4, 4 with errors | trace 31fb768c134166297121d4f6b893f15d",
+  "E3.6": "/orders > orders: POST | before: 61.6 ms typical in 7 | during: never happened, 0 with errors | trace ddfec0b4e3d8cc0f4a20105af2d685a",
+  "E3.7": "/orders > orders: POST /orders | before: 69.3 ms typical in 7 | during: 4.5 ms typical in 4, 4 with errors | trace 31fb768c134166297121d4f6b893f15d",
+  "E3.8": "/orders > orders: SELECT id, price_cents FROM products WHERE id = ANY(%s) | before: 0.7 ms typical in 7 | during: 1.0 ms typical in 4, 0 with errors | trace 31fb768c134166297121d4f6b893f15d",
+  "E3.9": "/orders > orders: UPDATE orders SET status = %s WHERE id = %s | before: 0.6 ms typical in 7 | during: never happened, 0 with errors | trace ddfec0b4e3d8cc0f4a20105af2d685a",
+  "E3.10": "/orders > payments: INSERT INTO payments (order_id, amount_cents, status) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING | before: 1.2 ms typical in 7 | during: never happened, 0 with errors | trace ddfec0b4e3d8cc0f4a20105af2d685a",
+  "E3.11": "/orders > payments: POST /payments | before: 59.6 ms typical in 7 | during: never happened, 0 with errors | trace ddfec0b4e3d8cc0f4a20105af2d685a",
+  "E3.12": "/orders > payments: SELECT status FROM payments WHERE order_id = %s | before: 0.4 ms typical in 7 | during: never happened, 0 with errors | trace ddfec0b4e3d8cc0f4a20105af2d685a",
+  "E3.13": "/products > orders: GET /products | before: 1.9 ms typical in 33 | during: 2.2 ms typical in 41, 0 with errors | trace aba561515477d7bc3e8b547c366b029d",
+  "E3.14": "/products > orders: SELECT * FROM products ORDER BY id | before: 0.6 ms typical in 33 | during: 0.8 ms typical in 41, 0 with errors | trace aba561515477d7bc3e8b547c366b029d",
+  "E4.1": "payments 1.0.0 deployed 4.2 minutes before the incident was noticed. Code change:\n--- shop/payments.py\n+++ shop/payments.py\n@@\n-    log.info('order %s: bank answered %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})\n+    log.info('order %s: bank said %s', charge.order_id, status, extra={'order_id': charge.order_id, 'status': status})",
+  "E4.2": "orders 1.1.0 deployed 0.2 minutes before the incident was noticed. Code change:\n--- shop/orders.py\n+++ shop/orders.py\n@@ -10,3 +10,3 @@\n \n-VERSION = '1.0.0'\n+VERSION = '1.1.0'\n PAYMENTS_URL = os.environ.get('PAYMENTS_URL', 'http://payments:8000')\n@@ -47,3 +47,3 @@\n         return await (await db.execute(\n-            'SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 20', (customer_id,))).fetchall()\n+            'SELECT * FROM orders WHERE customer_id = %s ORDER BY created_at DESC LIMIT 25', (customer_id,))).fetchall()\n ",
+  "E5.1": "table order_lines, about 1052992 rows, indexes: btree (order_id)",
+  "E5.2": "table orders, about 1021600 rows, indexes: btree (id); btree (customer_id, created_at DESC)",
+  "E5.3": "table payments, about 1019388 rows, indexes: btree (order_id)",
+  "E5.4": "table products, about 50 rows, indexes: btree (id)",
+  "E5.5": "connections: 1 active",
+  "E5.6": "connections: 20 idle",
+  "E5.7": "waiting for a lock: 0",
+  "E6.1": "orders: running, Up 33 seconds (healthy)",
+  "E6.2": "payments: running, Up About a minute (healthy)",
+  "E6.3": "db: running, Up 2 hours (healthy)"
+ },
+ "diagnosis": {
+  "causes": [
+   {
+    "where": "orders",
+    "kind": "unknown",
+    "confidence": 40,
+    "explanation": "orders crashes, and its new version has nothing to do with it.",
+    "evidence": [
+     "E2.1"
+    ]
+   }
+  ],
+  "fix": ""
+ }
+}
