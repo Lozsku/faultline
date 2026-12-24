@@ -21,6 +21,11 @@ CLUES = {  # (what customers notice, text that must be in one line of evidence)
     'slow-payments': ('/orders slow', ['+    await asyncio.sleep(0.5)', 'payments: POST /payments | before']),
     'database-down': ('/products failing', ['db: exited']),
     'wrong-suspect': ('/orders failing', ['integer out of range', 'order %s is %s']),
+    'innocent-log': ('/orders slow', ['the bank said', 'payments: POST /payments | before']),
+    'innocent-page': ('/orders failing', ['read-only transaction', 'LIMIT 25']),
+    'innocent-nearby': ('/orders failing', ['read-only transaction', '+        total = sum(line.quantity * prices']),
+    'wrong-unit': ('/orders failing', ['integer out of range', '100_000']),
+    'bad-log-line': ('/orders failing', ['IndexError', '+    log.info(']),
     'two-at-once': ('/orders failing', ['payments: exited', 'indexes: btree (id)']),
 }
 

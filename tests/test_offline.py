@@ -2,6 +2,7 @@
 Everything that can be tested without Docker, a key or the internet, in seconds: uv run pytest
 The checks in checks/ need the running shop.
 """
+import difflib
 import importlib.util
 import json
 import os
@@ -12,7 +13,7 @@ import pytest
 import faults
 from detective import SURE, solve
 from investigate import STEPS, investigate, problems
-from rules import diagnose
+from rules import could_cause, diagnose
 
 HOME = Path(__file__).parent.parent
 
@@ -49,7 +50,41 @@ def test_fresh_comparison():
 @pytest.mark.parametrize('file', sorted((HOME / 'experiments').glob('cp7-*/*/rules/investigation.json')), ids=lambda f: f.parts[-3])
 def test_rules_still_say_the_same(file):
     saved = json.loads(file.read_text())
-    assert diagnose(saved['evidence']) == saved['diagnosis']
+    assert diagnose(saved['evidence'], doubt=False) == saved['diagnosis']
+    changed = diagnose(saved['evidence']) != saved['diagnosis']
+    assert changed == ('wrong-suspect' in file.parts[-3])       # doubting releases changes nothing but the trap
+
+
+def release_of(changes, name='orders'):
+    '''The release as the evidence shows it.'''
+    code = new = (HOME / f'shop/{name}.py').read_text()
+    for a, b in changes:
+        new = new.replace(a, b)
+    return '\n'.join(difflib.unified_diff(code.splitlines(), new.splitlines(), f'shop/{name}.py', f'shop/{name}.py', n=1, lineterm=''))
+
+
+INSERT = "INSERT INTO orders (customer_id, total_cents, status) VALUES (%s, %s, 'pending') RETURNING id"
+CRASH = "log.info('order %s %s, %s cents, also bought %s', order_id, status, total, order.lines[1].product_id, extra={'order_id': order_id, 'status': status})"
+
+
+@pytest.mark.parametrize('changes, failing, guilty', [
+    (faults.HARMLESS_RELEASE, [INSERT], False),
+    (faults.PAGE_RELEASE, [INSERT], False),
+    (faults.WRONG_UNIT, [INSERT], True),
+    (faults.BAD_LOG_LINE, [CRASH], True),                 # a log line is only innocent while it isn't the one that crashes
+    (faults.NEARBY_RELEASE, [INSERT], True),              # really innocent: the rule can't see that, and stays on the safe side
+    (faults.PAGE_RELEASE, [], True),                      # nothing known about what fails: no reason to let it go
+    (faults.HARMLESS_RELEASE, [], False),
+])
+def test_could_this_release_have_done_it(changes, failing, guilty):
+    assert could_cause(release_of(changes), failing) == guilty
+
+
+@pytest.mark.parametrize('before', [0, 3])   # noticed late, the first crashes already count as "before"
+def test_a_crashing_log_line_is_blamed(before):
+    lines = {'E2.1': f'orders 1.1.0 ERROR | before: {before} times, during: 9 times | for example: Exception | File "/app/shop/orders.py", line 81, in place_order / {CRASH} / IndexError: list index out of range',
+             'E4.1': f'orders 1.1.0 deployed 0.6 minutes before the incident was noticed. Code change:\n{release_of(faults.BAD_LOG_LINE)}'}
+    assert diagnose(lines)['causes'][0]['kind'] == 'code change'
 
 
 def test_rules_admit_when_nothing_fits():

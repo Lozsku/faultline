@@ -15,6 +15,11 @@ Break the shop on purpose. Nothing in the shop's logs, metrics or traces says wh
     uv run faults.py on slow-payments     # payments 1.1.0 waits for a fraud check on every purchase
     uv run faults.py on database-down     # the database is stopped
     uv run faults.py on wrong-suspect     # bad-prices, right after a harmless release of orders
+    uv run faults.py on innocent-log      # slow-bank, right after a release of payments that changes a log line
+    uv run faults.py on innocent-page     # read-only-db, right after a release of orders that changes another page
+    uv run faults.py on innocent-nearby   # read-only-db, right after a release of orders that changes a harmless line next to the crash
+    uv run faults.py on wrong-unit        # orders 1.1.0 counts in the wrong unit: the same error as bad-prices, but the release did it
+    uv run faults.py on bad-log-line      # orders 1.1.0 changes only a log line, and that line crashes
     uv run faults.py off                  # heal everything
 """
 import difflib
@@ -46,6 +51,29 @@ SLOW_RELEASE = [
 HARMLESS_RELEASE = [
     ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
     ("log.info('order %s %s, %s cents'", "log.info('order %s is %s, %s cents'"),
+]
+PAGE_RELEASE = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ('ORDER BY created_at DESC LIMIT 20', 'ORDER BY created_at DESC LIMIT 25'),
+]
+NEARBY_RELEASE = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ('total = sum(prices[line.product_id] * line.quantity for line in order.lines)',
+     'total = sum(line.quantity * prices[line.product_id] for line in order.lines)'),
+]
+WRONG_UNIT = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ('total = sum(prices[line.product_id] * line.quantity for line in order.lines)',
+     'total = sum(prices[line.product_id] * line.quantity * 100_000 for line in order.lines)'),
+]
+BAD_LOG_LINE = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ("log.info('order %s %s, %s cents', order_id, status, total,",
+     "log.info('order %s %s, %s cents, also bought %s', order_id, status, total, order.lines[1].product_id,"),
+]
+HARMLESS_PAYMENTS = [
+    ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
+    ("log.info('order %s: bank said %s'", "log.info('order %s: the bank said %s'"),
 ]
 SLOW_PAYMENTS = [
     ("VERSION = '1.0.0'\n", "VERSION = '1.1.0'\n"),
@@ -156,6 +184,29 @@ def wrong_suspect():
     bad_prices()
 
 
+def innocent_log():
+    release(HARMLESS_PAYMENTS, 'payments')
+    slow_bank()
+
+
+def innocent_page():
+    release(PAGE_RELEASE)
+    read_only_db()
+
+
+def innocent_nearby():
+    release(NEARBY_RELEASE)
+    read_only_db()
+
+
+def wrong_unit():
+    release(WRONG_UNIT)
+
+
+def bad_log_line():
+    release(BAD_LOG_LINE)
+
+
 def off():
     deployed()
     if RESTARTER.exists():
@@ -186,7 +237,8 @@ def off():
 FAULTS = {'slow-database': slow_database, 'bad-deploy': bad_deploy, 'payment-outage': payment_outage, 'slow-release': slow_release,
           'blocked-table': blocked_table, 'slow-bank': slow_bank, 'restarting': restarting, 'bad-prices': bad_prices, 'two-at-once': two_at_once,
           'wrong-address': wrong_address, 'read-only-db': read_only_db, 'slow-payments': slow_payments, 'database-down': database_down,
-          'wrong-suspect': wrong_suspect}
+          'wrong-suspect': wrong_suspect, 'innocent-log': innocent_log, 'innocent-page': innocent_page, 'innocent-nearby': innocent_nearby,
+          'wrong-unit': wrong_unit, 'bad-log-line': bad_log_line}
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['off']:

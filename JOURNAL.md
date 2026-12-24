@@ -591,3 +591,31 @@ All 85 answers are collected in `experiments/answers.md` for that.
 - **A finished experiment had changed by itself.** `cp7-proof` took its cases from `faults.py`, so the five new faults would have joined a rerun. Now the
   list is written out and a test guards it. The saved results were never affected.
 - **Others found the same at a larger scale in 2026:** good final answers hiding bad investigations, and simple rules matching published models.
+
+## Checkpoint 9: Is the new release innocent? (2026-12-24)
+
+**Question:** in checkpoint 7b a harmless release just before another fault fooled everybody. Can both sides learn to doubt a release, without
+letting the guilty ones go?
+
+**What was built**
+- **Rules:** before they blame a release they compare the changed lines with what fails (`could_cause` in `rules.py`). Changed version numbers and log
+  lines are innocent, a changed query can only hurt itself, and other lines must share a word with the crashed line or the failed query. A crash on a
+  changed line is always guilty. When in doubt the release stays a suspect.
+- **AI:** one more instruction (`DOUBT` in `investigate.py`): name the changed line and how it leads to the failing step, or look for another cause.
+- **On the 55 old incidents** the new rule changes only the answers to the three wrong-suspects. It was written with those in view, so that proves nothing yet.
+
+**The run:** 21 incidents in random order. Rules and AI answer each one twice, as they were and with the change, in the same minute.
+- **12 with an innocent release:** wrong-suspect; a slow bank after a changed log line (innocent-log); a read-only database after a change to another page
+  (innocent-page); and the same after a harmless change right next to the crash (innocent-nearby).
+- **9 with a guilty release:** wrong-unit gives exactly the same error as wrong-suspect, but this time the release did it. bad-log-line changes only a log
+  line, and that line crashes. Three of each, and the three old guilty releases once each.
+
+A rule that always forgives would pass the first group, so both groups count. The AI's explanations are judged from a shuffled list that doesn't say
+which AI wrote them. What they must say was fixed first (`run.py`).
+
+**Predictions** (nobody has answered any of the new faults yet)
+- **Rules, innocent releases blamed:** 12 of 12 before, 3 of 12 after. The three are innocent-nearby, which a comparison of words cannot see through.
+- **Rules, guilty releases blamed:** 9 of 9, before and after.
+- **AI, innocent releases blamed:** 6 of 12 before, 5 of 12 after. The instruction doesn't fix wrong-suspect: still at least 2 of 3.
+- **AI, guilty releases blamed:** 9 of 9 before, 8 of 9 after.
+- **Together, right cause with an innocent release:** 0 or 1 of 12 before, 6 of 12 after.

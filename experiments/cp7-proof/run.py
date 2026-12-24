@@ -68,7 +68,7 @@ def by_rules(noticed, seen):
     begin, tools = time.time(), Tools(noticed)
     for name in SPECS:
         tools.answer(name, {})
-    return {'symptoms': seen, 'evidence': tools.lines, 'diagnosis': diagnose(tools.lines), 'seconds': round(time.time() - begin, 1)}
+    return {'symptoms': seen, 'evidence': tools.lines, 'diagnosis': diagnose(tools.lines, doubt=False), 'seconds': round(time.time() - begin, 1)}
 
 
 def run():
